@@ -1,0 +1,18 @@
+# cp sandbox.tfvars.example sandbox.tfvars 후 값을 채운다.
+
+region       = "ap-northeast-2"
+state_bucket = "my-org-terraform-state"
+github_repo  = "my-org/infra"
+
+identity_map = {
+  "dev1@example.com" = { github = "dev1", slack = "U01EXAMPLE" }
+  "dev2@example.com" = { github = "dev2", slack = "U02EXAMPLE" }
+}
+
+# 장애 대응용 역할처럼 알림을 보내지 않을 주체
+excluded_principals = [
+  "arn:aws:sts::*:assumed-role/BreakGlass*/*",
+]
+
+allowed_scopes = ["ap-northeast-2", "global"]
+quiet_seconds  = 600

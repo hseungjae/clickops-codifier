@@ -1,0 +1,101 @@
+# 콘솔 변경 이벤트를 받아 Terraform 코드로 옮기고 PR을 만든다.
+# 감지기(A)가 repository_dispatch로 호출한다. 수동 테스트는 workflow_dispatch로.
+# 액션 버전은 조직 표준에 맞게 고정하세요 (커밋 SHA 고정 권장).
+name: console-to-code
+
+on:
+  repository_dispatch:
+    types: [console-change]
+  workflow_dispatch:
+    inputs:
+      change_json:
+        description: "계약 형식의 변경 이벤트 JSON (contract/example-change.json 참고)"
+        required: true
+
+permissions:
+  contents: read
+  id-token: write # AWS OIDC
+
+concurrency:
+  # 같은 계정·범위의 루트 모듈은 한 번에 하나씩 처리한다.
+  group: console-to-code-${{ github.event.client_payload.change.account || 'manual' }}-${{ github.event.client_payload.change.region || 'manual' }}
+  cancel-in-progress: false
+
+jobs:
+  codify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # GITHUB_TOKEN으로 만든 PR에서는 다른 워크플로(plan CI 등)가 돌지 않아서 앱 토큰을 쓴다.
+      - name: GitHub App 토큰 발급
+        id: app-token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ vars.CONSOLE_TO_CODE_APP_ID }}
+          private-key: ${{ secrets.CONSOLE_TO_CODE_APP_KEY }}
+
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+
+      - name: 변경 이벤트 저장
+        env:
+          # 페이로드는 셸에 직접 넣지 않고 환경 변수로만 넘긴다 (스크립트 주입 방지).
+          DISPATCH_CHANGE: ${{ toJSON(github.event.client_payload.change) }}
+          MANUAL_CHANGE: ${{ inputs.change_json }}
+        run: |
+          if [ -n "$MANUAL_CHANGE" ]; then
+            printf '%s' "$MANUAL_CHANGE" > "$RUNNER_TEMP/change.json"
+          else
+            printf '%s' "$DISPATCH_CHANGE" > "$RUNNER_TEMP/change.json"
+          fi
+          account="$(jq -r .account "$RUNNER_TEMP/change.json")"
+          if ! [[ "$account" =~ ^[0-9]{12}$ ]]; then
+            echo "::error::account 값이 올바르지 않습니다: $account"
+            exit 1
+          fi
+          echo "TARGET_ACCOUNT=$account" >> "$GITHUB_ENV"
+
+      - name: 대상 계정의 읽기 전용 역할 사용
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::${{ env.TARGET_ACCOUNT }}:role/console-to-code-readonly
+          aws-region: ap-northeast-2
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ vars.TERRAFORM_VERSION || '~1.11' }}
+          terraform_wrapper: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 의존성 설치
+        run: pip install -r tools/console_to_code/requirements.txt
+
+      - name: 코드 생성과 plan 검증
+        id: codify
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+          STATE_BUCKET_REGION: ${{ vars.TF_STATE_BUCKET_REGION || 'ap-northeast-2' }}
+          STATE_LOCK_TABLE: ${{ vars.TF_STATE_LOCK_TABLE }}
+          CONSOLE_TO_CODE_LLM: ${{ vars.CONSOLE_TO_CODE_LLM || 'on' }}
+          CONSOLE_TO_CODE_STYLE_SAMPLE: ${{ vars.CONSOLE_TO_CODE_STYLE_SAMPLE }}
+        run: >
+          python tools/console_to_code/codify.py
+          --change "$RUNNER_TEMP/change.json"
+          --out "$RUNNER_TEMP/result.json"
+
+      - name: PR 생성과 Slack 알림
+        if: ${{ always() }}
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL: ${{ vars.SLACK_CHANNEL }}
+          FALLBACK_REVIEWERS: ${{ vars.CONSOLE_TO_CODE_REVIEWERS }}
+        run: >
+          python tools/console_to_code/publish.py
+          --change "$RUNNER_TEMP/change.json"
+          --result "$RUNNER_TEMP/result.json"

@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "console-to-code/change-event/v1",
+  "title": "콘솔 변경 이벤트 (A: 감지기 → B: 코드 생성기 계약)",
+  "description": "같은 사람이 같은 계정·리전에서 10분 안에 한 콘솔 변경을 하나로 묶은 단위. 이 형식이 바뀌면 schema_version을 올린다.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "change_id",
+    "detected_at",
+    "account",
+    "region",
+    "actor",
+    "resources",
+    "cloudtrail_event_ids"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "change_id": {
+      "type": "string",
+      "pattern": "^chg-[0-9]{8}-[0-9]{6}-[0-9a-f]{6}$",
+      "description": "브랜치 이름과 파일 이름에 그대로 쓰인다."
+    },
+    "detected_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "묶음의 첫 이벤트 시각 (UTC)"
+    },
+    "account": { "type": "string", "pattern": "^[0-9]{12}$" },
+    "region": {
+      "type": "string",
+      "description": "리전 이름. IAM처럼 글로벌 서비스면 \"global\"."
+    },
+    "actor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["arn", "name", "github", "slack"],
+      "properties": {
+        "arn": { "type": "string" },
+        "name": {
+          "type": "string",
+          "description": "세션 이름 또는 IAM 사용자 이름 (SSO라면 보통 이메일)"
+        },
+        "github": {
+          "type": ["string", "null"],
+          "description": "PR 리뷰어로 지정할 GitHub 사용자. 매핑표에 없으면 null."
+        },
+        "slack": {
+          "type": ["string", "null"],
+          "description": "DM을 보낼 Slack 사용자 ID (U로 시작). 매핑표에 없으면 null."
+        }
+      }
+    },
+    "resources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tf_type", "import_id", "arn", "name_hint", "managed"],
+        "properties": {
+          "tf_type": { "type": "string", "examples": ["aws_security_group"] },
+          "import_id": {
+            "type": "string",
+            "description": "terraform import 블록의 id에 그대로 들어가는 값"
+          },
+          "arn": { "type": "string" },
+          "name_hint": {
+            "type": "string",
+            "description": "Terraform 리소스 이름을 지을 때 참고할 값"
+          },
+          "managed": {
+            "type": "boolean",
+            "description": "이미 어떤 tfstate에 있는 리소스인지. 1단계에서 B는 false인 것만 처리한다."
+          }
+        }
+      }
+    },
+    "cloudtrail_event_ids": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}

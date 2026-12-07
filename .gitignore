@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.pyc
+
+# Terraform
+.terraform/
+.build/
+*.tfstate
+*.tfstate.*
+tfplan
+crash.log
+
+# 실제 값이 들어가는 변수 파일은 올리지 않는다 (예시 파일만 올림)
+*.tfvars
+!*.tfvars.example
+
+# OS
+.DS_Store

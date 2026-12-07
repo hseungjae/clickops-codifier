@@ -1,0 +1,3 @@
+# 타입 검사기(ty)가 두 소스 폴더의 모듈을 서로 찾을 수 있게 한다.
+[environment]
+extra-paths = ["detector/src", "generator/tools/console_to_code"]

@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "change_id": "chg-20261207-051230-3fa9c1",
+  "detected_at": "2026-12-07T05:12:30Z",
+  "account": "123456789012",
+  "region": "ap-northeast-2",
+  "actor": {
+    "arn": "arn:aws:sts::123456789012:assumed-role/AWSReservedSSO_PowerUser_0123abcd/dev1@example.com",
+    "name": "dev1@example.com",
+    "github": "dev1",
+    "slack": "U01EXAMPLE"
+  },
+  "resources": [
+    {
+      "tf_type": "aws_security_group",
+      "import_id": "sg-0a12b34c56d78e90f",
+      "arn": "",
+      "name_hint": "web-alb",
+      "managed": false
+    },
+    {
+      "tf_type": "aws_vpc_security_group_ingress_rule",
+      "import_id": "sgr-0123456789abcdef0",
+      "arn": "",
+      "name_hint": "sg-0a12b34c56d78e90f_tcp_443",
+      "managed": false
+    }
+  ],
+  "cloudtrail_event_ids": [
+    "0d3c1e2f-1111-4c55-9a8b-000000000001",
+    "0d3c1e2f-1111-4c55-9a8b-000000000002"
+  ]
+}
