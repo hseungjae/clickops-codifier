@@ -1,0 +1,6 @@
+# cp backend.hcl.example backend.hcl 후 값을 채운다. backend.hcl은 레포에 올리지 않는다.
+bucket       = "my-org-terraform-state"
+key          = "clickops-codifier/terraform.tfstate"
+region       = "ap-northeast-2"
+use_lockfile = true
+# profile    = "sandbox"

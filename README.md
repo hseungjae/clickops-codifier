@@ -21,8 +21,7 @@
 | `src/detector/` | A | 감지 Lambda 코드. `mapping.py`에 이벤트 → 리소스 매핑을 추가해 나간다 |
 | `src/generator/` | B | 코드 생성기 (생성, Claude 정리, 검증, PR·Slack) |
 | `workflows/` | B | 코드 생성기를 돌리는 GitHub Actions 워크플로 |
-| `terraform/detector/` | A | 감지기 인프라 (EventBridge, Lambda, DynamoDB, Secrets Manager) |
-| `terraform/readonly-role/` | B | 대상 계정마다 한 번 적용하는 읽기 전용 역할 |
+| `terraform/` | 둘 다 | 이 프로젝트의 AWS 리소스 전체. 서비스별 모듈 (cloudtrail, dynamodb, secretsmanager, lambda, eventbridge, iam) |
 | `tests/` | 둘 다 | AWS·Terraform·API 없이 도는 단위 테스트 |
 
 `src/generator/`와 `workflows/`는 이 레포에서 돌지 않습니다. 인프라 레포에 복사해서 씁니다.

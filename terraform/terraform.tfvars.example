@@ -1,4 +1,4 @@
-# cp sandbox.tfvars.example sandbox.tfvars 후 값을 채운다.
+# cp terraform.tfvars.example terraform.tfvars 후 값을 채운다. terraform.tfvars는 레포에 올리지 않는다.
 
 region       = "ap-northeast-2"
 state_bucket = "my-org-terraform-state"
@@ -14,5 +14,6 @@ excluded_principals = [
   "arn:aws:sts::*:assumed-role/BreakGlass*/*",
 ]
 
-allowed_scopes = ["ap-northeast-2", "global"]
-quiet_seconds  = 600
+# 새 샌드박스 계정이라 아직 없으면 true
+create_github_oidc_provider = false
+create_cloudtrail           = false

@@ -2,15 +2,20 @@
 
 ## 사전 조건
 
-- CloudTrail 트레일(관리 이벤트)이 켜져 있을 것. EventBridge는 트레일이 기록하는 API 호출을 받는다.
-- 대상 계정에 GitHub OIDC 공급자가 있을 것.
+- Terraform 1.10 이상 (S3 backend의 `use_lockfile`을 쓴다).
+- tfstate를 둘 S3 버킷. 인프라 레포가 쓰는 state 버킷에 키만 다르게 둬도 된다.
+- CloudTrail 트레일(관리 이벤트)과 GitHub OIDC 공급자. 계정에 없으면 Terraform이 만들게 할 수 있다.
 
-## A. 감지기 배포
+## 1. AWS 리소스 만들기
+
+감지기(Lambda, EventBridge, DynamoDB, 시크릿)와 코드 생성기가 쓸 읽기 전용 역할을 한 번에 만든다.
 
 ```bash
-cd terraform/detector
-cp sandbox.tfvars.example sandbox.tfvars   # 값 채우기
-terraform init && terraform apply -var-file=sandbox.tfvars
+cd terraform
+cp backend.hcl.example backend.hcl
+cp terraform.tfvars.example terraform.tfvars   # 값 채우기
+terraform init -backend-config=backend.hcl
+terraform apply
 ```
 
 GitHub 토큰을 시크릿에 넣는다. 인프라 레포에 Contents 읽기·쓰기 권한이 있는 fine-grained 토큰이면 된다.
@@ -23,8 +28,9 @@ aws secretsmanager put-secret-value \
 ```
 
 state 버킷이 다른 계정에 있으면, 그 버킷 정책에서 `console-to-code-lambda` 역할의 읽기를 허용해야 합니다.
+모듈 구성과 새 계정에서 만들 때 켤 옵션은 [terraform/README.md](../terraform/README.md)에 있습니다.
 
-## B. 코드 생성기 설치
+## 2. 코드 생성기 설치
 
 1. 워크플로와 코드를 인프라 레포에 복사한다. 워크플로는 `tools/console_to_code/` 경로를 기준으로 동작합니다.
 
@@ -35,17 +41,10 @@ state 버킷이 다른 계정에 있으면, 그 버킷 정책에서 `console-to-
    cp src/generator/*.py src/generator/requirements.txt "$INFRA/tools/console_to_code/"
    ```
 
-2. 대상 계정마다 읽기 전용 역할을 만든다.
-
-   ```bash
-   cd terraform/readonly-role
-   terraform init && terraform apply -var github_repo=<org>/<인프라 레포>
-   ```
-
-3. GitHub App을 만들어 인프라 레포에 설치한다. 권한: Contents 읽기·쓰기, Pull requests 읽기·쓰기.
+2. GitHub App을 만들어 인프라 레포에 설치한다. 권한: Contents 읽기·쓰기, Pull requests 읽기·쓰기.
    봇이 만든 PR에서도 plan CI가 돌게 하려고 `GITHUB_TOKEN` 대신 앱 토큰을 씁니다.
-4. Slack 앱을 만들고 `chat:write`, `im:write` 권한을 준 뒤 기록 채널(예: `#console-to-code-dev`)에 초대한다.
-5. 인프라 레포에 변수와 시크릿을 설정한다.
+3. Slack 앱을 만들고 `chat:write`, `im:write` 권한을 준 뒤 기록 채널(예: `#console-to-code-dev`)에 초대한다.
+4. 인프라 레포에 변수와 시크릿을 설정한다.
 
 | 종류 | 이름 | 예시 / 설명 |
 |---|---|---|

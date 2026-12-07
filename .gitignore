@@ -13,6 +13,7 @@ crash.log
 # 실제 값이 들어가는 변수 파일은 올리지 않는다 (예시 파일만 올림)
 *.tfvars
 !*.tfvars.example
+backend.hcl
 
 # OS
 .DS_Store

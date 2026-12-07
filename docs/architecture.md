@@ -23,7 +23,7 @@ flowchart TD
   merge --> apply["기존 apply 파이프라인이 import 적용"]
 ```
 
-## A · 감지 (`src/detector/`, `terraform/detector/`)
+## A · 감지 (`src/detector/`, `terraform/`의 lambda·eventbridge·dynamodb 모듈)
 
 1. **EventBridge 규칙**: CloudTrail이 기록한 API 호출 중 `sessionCredentialFromConsole`이 `"true"`인 쓰기 호출만 받는다.
    IAM 같은 글로벌 서비스 이벤트는 us-east-1로만 오므로, 그 리전 규칙이 메인 리전(ap-northeast-2) 기본 버스로 전달한다.
