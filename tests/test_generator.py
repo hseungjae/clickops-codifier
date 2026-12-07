@@ -1,5 +1,5 @@
 """코드 생성기(B) 테스트. terraform·AWS·Claude API 없이 돈다:
-    python3 -m unittest discover -s generator/tests
+    python3 -m unittest discover -s tests
 
 terraform은 가짜로 바꿔 끼워서 codify.py의 흐름(생성 → 정리 → 검증 → 재시도 → 합치기)만 확인한다.
 """
@@ -16,7 +16,7 @@ from pathlib import Path
 from unittest import mock
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "tools" / "console_to_code"))
+sys.path.insert(0, str(HERE.parent / "src" / "generator"))
 
 import cleanup as llm  # noqa: E402
 import codify  # noqa: E402
@@ -24,7 +24,7 @@ import hclutil  # noqa: E402
 import publish  # noqa: E402
 import verify  # noqa: E402
 
-EXAMPLE_CHANGE = json.loads((HERE.parents[1] / "contract" / "example-change.json").read_text())
+EXAMPLE_CHANGE = json.loads((HERE.parent / "contract" / "example-change.json").read_text())
 
 GENERATED = '''\
 # __generated__ by Terraform

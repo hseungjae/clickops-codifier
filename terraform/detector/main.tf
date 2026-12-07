@@ -61,7 +61,7 @@ resource "aws_secretsmanager_secret" "github_token" {
 
 data "archive_file" "src" {
   type        = "zip"
-  source_dir  = "${path.module}/../src"
+  source_dir  = "${path.module}/../../src/detector"
   output_path = "${path.module}/.build/src.zip"
   excludes    = ["__pycache__"]
 }

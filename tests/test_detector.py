@@ -1,4 +1,4 @@
-"""감지기(A) 테스트. AWS 없이 돈다:  python3 -m unittest discover -s detector/tests"""
+"""감지기(A) 테스트. AWS 없이 돈다:  python3 -m unittest discover -s tests"""
 from __future__ import annotations
 
 import json
@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "src"))
+sys.path.insert(0, str(HERE.parent / "src" / "detector"))
 
 import collector  # noqa: E402
 import flusher  # noqa: E402
@@ -19,7 +19,7 @@ import state_index  # noqa: E402
 from identity import principal_name, resolve  # noqa: E402
 from mapping import extract, scope_of  # noqa: E402
 
-SCHEMA = json.loads((HERE.parents[1] / "contract" / "change-event.schema.json").read_text())
+SCHEMA = json.loads((HERE.parent / "contract" / "change-event.schema.json").read_text())
 
 SSO_USER = {
     "type": "AssumedRole",
@@ -171,7 +171,7 @@ class FlusherTest(unittest.TestCase):
         self.assertEqual(change["change_id"], flusher.build_change(dynamo_item())["change_id"])
 
     def test_example_contract_file_matches_schema(self):
-        example = json.loads((HERE.parents[1] / "contract" / "example-change.json").read_text())
+        example = json.loads((HERE.parent / "contract" / "example-change.json").read_text())
         assert_matches_schema(self, example, SCHEMA)
 
     def _run_handler(self, managed=frozenset(), dispatch_error=None):
