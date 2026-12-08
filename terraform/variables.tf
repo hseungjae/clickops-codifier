@@ -30,6 +30,12 @@ variable "github_repo" {
   type        = string
 }
 
+variable "github_repo_immutable" {
+  description = "레포가 OIDC immutable subject를 쓰면 그 형식의 이름 (owner@ID/repo@ID). gh api repos/<레포>/actions/oidc/customization/sub 의 sub_claim_prefix에서 repo: 뒤 부분"
+  type        = string
+  default     = null
+}
+
 variable "github_branch" {
   description = "인프라 레포의 기본 브랜치. repository_dispatch는 이 브랜치에서 돈다"
   default     = "main"

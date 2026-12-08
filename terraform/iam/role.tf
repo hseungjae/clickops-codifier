@@ -18,7 +18,11 @@ data "aws_iam_policy_document" "trust" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repo}:ref:refs/heads/${var.github_branch}"]
+      # immutable subject를 켠 레포는 sub가 repo:owner@ID/repo@ID:... 형식이라 둘 다 받는다.
+      values = compact([
+        "repo:${var.github_repo}:ref:refs/heads/${var.github_branch}",
+        var.github_repo_immutable == null ? "" : "repo:${var.github_repo_immutable}:ref:refs/heads/${var.github_branch}",
+      ])
     }
   }
 }

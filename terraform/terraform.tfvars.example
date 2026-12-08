@@ -3,6 +3,8 @@
 region       = "ap-northeast-2"
 state_bucket = "my-org-terraform-state"
 github_repo  = "my-org/infra"
+# 레포가 OIDC immutable subject를 쓰면 (gh api repos/<레포>/actions/oidc/customization/sub)
+# github_repo_immutable = "my-org@12345/infra@67890"
 
 identity_map = {
   "dev1@example.com" = { github = "dev1", slack = "U01EXAMPLE" }

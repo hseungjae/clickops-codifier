@@ -53,9 +53,10 @@ module "eventbridge" {
 
 # iam 모듈: GitHub Actions가 plan을 돌릴 읽기 전용 역할 (+ 필요하면 OIDC 공급자)
 module "iam" {
-  source               = "./iam"
-  prefix               = var.prefix
-  github_repo          = var.github_repo
-  github_branch        = var.github_branch
-  create_oidc_provider = var.create_github_oidc_provider
+  source                = "./iam"
+  prefix                = var.prefix
+  github_repo           = var.github_repo
+  github_branch         = var.github_branch
+  github_repo_immutable = var.github_repo_immutable
+  create_oidc_provider  = var.create_github_oidc_provider
 }
