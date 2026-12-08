@@ -31,6 +31,8 @@ module "lambda" {
   identity_map             = var.identity_map
   excluded_principals      = var.excluded_principals
   watch_name_prefixes      = var.watch_name_prefixes
+  watch_unknown_events     = var.watch_unknown_events
+  ignored_events           = var.ignored_events
   allowed_scopes           = var.allowed_scopes
   quiet_seconds            = var.quiet_seconds
 }

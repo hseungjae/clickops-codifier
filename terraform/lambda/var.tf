@@ -26,6 +26,14 @@ variable "watch_name_prefixes" {
   type = list(string)
 }
 
+variable "watch_unknown_events" {
+  type = bool
+}
+
+variable "ignored_events" {
+  type = list(string)
+}
+
 variable "allowed_scopes" {
   type = list(string)
 }

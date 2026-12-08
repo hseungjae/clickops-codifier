@@ -57,7 +57,19 @@ variable "excluded_principals" {
 }
 
 variable "watch_name_prefixes" {
-  description = "이 prefix로 시작하는 이름의 리소스만 코드로 옮긴다. 비우면 전부. 딸린 리소스는 부모 이름으로 본다"
+  description = "이 prefix로 시작하는 이름의 리소스만 코드로 옮긴다. 비우면 전부. 이름이 없는 리소스는 가리키는 부모의 이름으로 본다"
+  type        = list(string)
+  default     = []
+}
+
+variable "watch_unknown_events" {
+  description = "true면 mapping.py의 HANDLERS에 없는 생성 이벤트도 보내고, 코드 생성기에서 Claude가 타입과 import ID를 추론한다. false면 HANDLERS에 있는 이벤트만 처리한다"
+  type        = bool
+  default     = true
+}
+
+variable "ignored_events" {
+  description = "무시할 생성 이벤트. \"EventName\" 또는 \"서비스:EventName\" 형식이고 와일드카드(*)를 쓸 수 있다. 예: \"ec2:CreateDefaultVpc\""
   type        = list(string)
   default     = []
 }

@@ -16,10 +16,13 @@ sys.path.insert(0, str(HERE.parent / "src" / "detector"))
 import collector  # noqa: E402
 import flusher  # noqa: E402
 import state_index  # noqa: E402
+import mapping  # noqa: E402
 from identity import principal_name, resolve  # noqa: E402
 from mapping import extract, scope_of  # noqa: E402
 
 SCHEMA = json.loads((HERE.parent / "contract" / "change-event.schema.json").read_text())
+# test-tf-code와 감지기를 배포할 때 Event history에 남은 실제 이벤트 21개 (계정 ID 등은 바꿔 둠)
+REAL = {e["eventName"]: e for e in json.loads((HERE / "fixtures" / "cloudtrail-events.json").read_text())}
 
 SSO_USER = {
     "type": "AssumedRole",
@@ -165,6 +168,10 @@ def assert_matches_schema(test: unittest.TestCase, value: dict, schema: dict):
     item_schema = schema["properties"]["resources"]["items"]
     for item in value["resources"]:
         test.assertEqual(set(item), set(item_schema["properties"]))
+    event_schema = schema["properties"]["events"]["items"]
+    for item in value["events"]:
+        test.assertTrue(set(event_schema["required"]) <= set(item) <= set(event_schema["properties"]))
+    test.assertTrue(value["resources"] or value["events"], "resources와 events 중 하나는 있어야 함")
     test.assertRegex(value["change_id"], schema["properties"]["change_id"]["pattern"])
     test.assertRegex(value["account"], schema["properties"]["account"]["pattern"])
 
@@ -213,7 +220,8 @@ class FlusherTest(unittest.TestCase):
         out, sent, table = self._run_handler(dispatch_error=RuntimeError("github down"))
         self.assertEqual((out, sent), ({"dispatched": 0}, []))
         restore = table.update_item.call_args.kwargs
-        self.assertIn("ADD #res :res", restore["UpdateExpression"])
+        self.assertIn("#res :res", restore["UpdateExpression"])
+        self.assertNotIn("#ev", restore["UpdateExpression"])  # 이벤트가 없던 묶음
 
 
 class StateIndexTest(unittest.TestCase):
@@ -231,6 +239,225 @@ class StateIndexTest(unittest.TestCase):
         self.assertIn(("aws_iam_role_policy_attachment",
                        "batch-runner/arn:aws:iam::aws:policy/ReadOnlyAccess"), keys)
         self.assertFalse(any(k[0] == "aws_vpc" for k in keys))
+
+
+# --- HANDLERS 밖의 이벤트 ------------------------------------------------------------
+
+class UnknownEventMappingTest(unittest.TestCase):
+    def test_real_events_are_create_events(self):
+        self.assertEqual(len(REAL), 21)
+        for name, ev in REAL.items():
+            self.assertTrue(mapping.is_create_event(ev), name)
+
+    def test_create_event_filter(self):
+        log_group = REAL["CreateLogGroup"]
+        for name in ("DeleteLogGroup", "UpdateFunctionConfiguration20150331v2", "TagResource", "Creates"):
+            self.assertFalse(mapping.is_create_event(dict(log_group, eventName=name)), name)
+        self.assertFalse(mapping.is_create_event(dict(log_group, errorCode="AccessDenied")))
+        self.assertFalse(mapping.is_create_event(dict(log_group, eventSource="signin.amazonaws.com")))
+        self.assertFalse(mapping.is_create_event(log_group, ["logs:CreateLog*"]))
+        self.assertFalse(mapping.is_create_event(log_group, ["CreateLogGroup"]))
+        self.assertTrue(mapping.is_create_event(log_group, ["ec2:CreateLogGroup"]))
+
+    def test_name_candidates(self):
+        names = {n: mapping.name_candidates(ev) for n, ev in REAL.items()}
+        self.assertEqual(names["CreateSubnet"], ["clickops-subnet-pub-c"])        # EC2 Name 태그
+        self.assertEqual(names["CreateLogGroup"], ["/aws/lambda/console-to-code-collector"])
+        self.assertEqual(names["CreateFunction20150331"], ["console-to-code-flusher"])
+        self.assertEqual(names["CreateTable"], ["console-to-code-groups"])
+        self.assertEqual(names["PutRule"], ["console-to-code-flush"])             # name 인자
+        self.assertEqual(names["CreateTrail"], ["console-to-code-trail"])         # s3BucketName은 참조
+        for nameless in ("CreateRoute", "AssociateRouteTable", "AttachInternetGateway", "PutTargets",
+                         "AddPermission20150331v2", "CreateOpenIDConnectProvider"):
+            self.assertEqual(names[nameless], [], nameless)
+
+    def test_name_candidates_other_shapes(self):
+        nested = {"eventName": "CreateLaunchTemplate", "requestParameters": {"CreateLaunchTemplateRequest": {
+            "LaunchTemplateName": "clickops-lt", "TagSpecification": {"Tag": [{"Key": "Name", "Value": "x"}]}}}}
+        self.assertEqual(mapping.name_candidates(nested), ["clickops-lt", "x"])
+        kms = {"eventName": "CreateKey", "requestParameters": {"tags": [{"tagKey": "Name", "tagValue": "k"}]}}
+        self.assertEqual(mapping.name_candidates(kms), ["k"])
+        stage = {"eventName": "CreateStage", "requestParameters": {"stageName": "clickops-dev"}}
+        self.assertEqual(mapping.name_candidates(stage), ["clickops-dev"])
+        self.assertTrue(mapping.matches_prefix(["alias/clickops-key"], ["clickops-"]))
+        self.assertFalse(mapping.matches_prefix(["team-key"], ["clickops-"]))
+
+    def test_refs_and_produced(self):
+        self.assertEqual(mapping.refs(REAL["CreateRoute"]),
+                         {"rtb-061aa3ff43c03b2df", "igw-06f6932a58795ea80", "0.0.0.0/0"})
+        self.assertIn("console-to-code-flush", mapping.refs(REAL["PutTargets"]))
+        made = mapping.produced(REAL["CreateRouteTable"])
+        self.assertIn("rtb-061aa3ff43c03b2df", made)
+        self.assertNotIn("123456789012", made)  # ownerId 같은 계정 ID로는 잇지 않는다
+        self.assertNotIn("local", made)
+        self.assertNotIn("vpc-0b3ca119b2501c024", made)  # 응답에 다시 나온 부모 VPC ID
+
+    def test_trim_event(self):
+        subnet = mapping.trim_event(REAL["CreateSubnet"])
+        self.assertEqual(set(subnet), set(mapping.TRIM_KEYS))
+        self.assertNotIn("requestId", subnet["responseElements"])
+        self.assertNotIn("userIdentity", subnet)
+        secret = mapping.trim_event(REAL["CreateSecret"])
+        self.assertNotIn("clientRequestToken", secret["requestParameters"])
+        long = mapping.trim_event(dict(REAL["CreateLogGroup"], requestParameters={"logGroupName": "x" * 600}))
+        self.assertTrue(long["requestParameters"]["logGroupName"].endswith("…(잘림)"))
+        self.assertLess(len(long["requestParameters"]["logGroupName"]), 600)
+        for ev in REAL.values():
+            self.assertLess(len(json.dumps(mapping.stored_event(ev))), 2600)
+        huge = dict(REAL["CreateLogGroup"], requestParameters={f"k{i}": "x" * 500 for i in range(40)})
+        self.assertTrue(mapping.stored_event(huge)["truncated"])
+
+    def test_global_services(self):
+        self.assertEqual(scope_of({"eventSource": "route53.amazonaws.com", "awsRegion": "us-east-1"}), "global")
+        self.assertEqual(scope_of({"eventSource": "cloudfront.amazonaws.com", "awsRegion": "us-east-1"}), "global")
+
+
+class CollectorUnknownTest(unittest.TestCase):
+    ENV = {"ALLOWED_SCOPES": "ap-northeast-2,global", "WATCH_NAME_PREFIXES": "clickops-"}
+
+    def run_handler(self, detail, **env):
+        table = mock.Mock()
+        with mock.patch.object(collector, "_table", table), mock.patch.dict(os.environ, {**self.ENV, **env}):
+            out = collector.handler({"detail": detail}, None)
+        return out, table
+
+    def test_named_event_matching_prefix_is_queued(self):
+        out, table = self.run_handler(REAL["CreateSubnet"])
+        self.assertEqual(out, {"queued_event": "CreateSubnet", "pending": False})
+        kwargs = table.update_item.call_args.kwargs
+        self.assertIn("#ev :ev", kwargs["UpdateExpression"])
+        self.assertNotIn("#res", kwargs["UpdateExpression"])  # 빈 집합은 ADD할 수 없다
+        self.assertIn("size(#ev) < :max", kwargs["ConditionExpression"])
+        stored = [json.loads(e) for e in kwargs["ExpressionAttributeValues"][":ev"]]
+        self.assertEqual(stored[0]["event"]["eventName"], "CreateSubnet")
+        self.assertFalse(stored[0]["pending"])
+
+    def test_named_event_outside_prefix_is_filtered(self):
+        out, table = self.run_handler(REAL["CreateLogGroup"])
+        self.assertEqual(out, {"skipped": "prefix"})
+        table.update_item.assert_not_called()
+
+    def test_nameless_event_is_pending(self):
+        out, table = self.run_handler(REAL["CreateRoute"])
+        self.assertEqual(out, {"queued_event": "CreateRoute", "pending": True})
+
+    def test_no_prefix_keeps_everything(self):
+        out, _ = self.run_handler(REAL["CreateLogGroup"], WATCH_NAME_PREFIXES="")
+        self.assertEqual(out, {"queued_event": "CreateLogGroup", "pending": False})
+
+    def test_switch_off_and_non_create(self):
+        out, table = self.run_handler(REAL["CreateSubnet"], WATCH_UNKNOWN_EVENTS="false")
+        self.assertEqual(out, {"skipped": "unsupported"})
+        out, _ = self.run_handler(dict(REAL["CreateSubnet"], eventName="DeleteSubnet"))
+        self.assertEqual(out, {"skipped": "unsupported"})
+        out, _ = self.run_handler(REAL["CreateSubnet"], IGNORED_EVENTS="ec2:CreateSubnet")
+        self.assertEqual(out, {"skipped": "unsupported"})
+        table.update_item.assert_not_called()
+
+    def test_full_group_stores_stub(self):
+        class ConditionFailed(Exception):
+            response = {"Error": {"Code": "ConditionalCheckFailedException"}}
+
+        table = mock.Mock()
+        table.update_item.side_effect = [ConditionFailed(), None]
+        with mock.patch.object(collector, "_table", table), mock.patch.dict(os.environ, self.ENV):
+            collector.handler({"detail": REAL["CreateSubnet"]}, None)
+        stub = json.loads(next(iter(table.update_item.call_args.kwargs["ExpressionAttributeValues"][":ev"])))
+        self.assertTrue(stub["event"]["truncated"])
+        self.assertNotIn("requestParameters", stub["event"])
+
+
+def group_with_events(*entries, resources=()):
+    item = dict(dynamo_item(), resources={json.dumps(r.to_dict(), sort_keys=True) for r in resources})
+    item["events"] = {json.dumps({"pending": p, "event": mapping.trim_event(ev)}, sort_keys=True) for ev, p in entries}
+    if not item["resources"]:
+        del item["resources"]  # DynamoDB는 빈 집합을 저장하지 않는다
+    return item
+
+
+class FlusherEventsTest(unittest.TestCase):
+    def test_pending_event_follows_parent_in_same_group(self):
+        item = group_with_events((REAL["CreateRouteTable"], False), (REAL["CreateRoute"], True),
+                                 (REAL["AttachInternetGateway"], True))
+        kept, dropped = flusher.select_events(item, ["clickops-"], set())
+        self.assertEqual([e["eventName"] for e in kept], ["CreateRouteTable", "CreateRoute"])
+        self.assertEqual([e["eventName"] for e in dropped], ["AttachInternetGateway"])
+
+    def test_pending_event_follows_parent_in_state(self):
+        item = group_with_events((REAL["CreateRoute"], True))
+        kept, _ = flusher.select_events(item, ["clickops-"], {"rtb-061aa3ff43c03b2df"})
+        self.assertEqual([e["eventName"] for e in kept], ["CreateRoute"])
+        kept, dropped = flusher.select_events(item, ["clickops-"], set())
+        self.assertEqual((kept, len(dropped)), ([], 1))
+
+    def test_pending_event_pointed_to_by_kept_event(self):
+        key = {"eventID": "k", "eventName": "CreateKey", "eventSource": "kms.amazonaws.com",
+               "requestParameters": {"description": "x"}, "responseElements": {"keyMetadata": {"keyId": "1234abcd-12ab"}}}
+        alias = {"eventID": "a", "eventName": "CreateAlias", "eventSource": "kms.amazonaws.com",
+                 "requestParameters": {"aliasName": "alias/clickops-key", "targetKeyId": "1234abcd-12ab"}}
+        kept, _ = flusher.select_events(group_with_events((key, True), (alias, False)), ["clickops-"], set())
+        self.assertEqual({e["eventName"] for e in kept}, {"CreateKey", "CreateAlias"})
+
+    def test_handlers_resources_count_as_parents(self):
+        sg_rule = {"eventID": "r", "eventName": "CreateNetworkAclEntry", "eventSource": "ec2.amazonaws.com",
+                   "requestParameters": {"groupRef": "sg-0a12b34c56d78e90f"}}
+        item = group_with_events((sg_rule, True), resources=extract(SG_CREATE))
+        kept, _ = flusher.select_events(item, ["clickops-"], set())
+        self.assertEqual(len(kept), 1)
+
+    def test_fit_events_and_payload_limit(self):
+        events = [mapping.trim_event(ev) for ev in REAL.values()]
+        fitted = flusher.fit_events(events)
+        self.assertEqual(sum(1 for e in fitted if not e.get("truncated")), flusher.MAX_EVENTS)
+        self.assertTrue(all(set(e) <= set(SCHEMA["properties"]["events"]["items"]["properties"]) for e in fitted))
+        change = flusher.build_change(dynamo_item(), events=[dict(events[0], requestParameters={"x": "y" * 70000})])
+        flusher.shrink_payload(change)
+        self.assertTrue(change["events"][0]["truncated"])
+
+    def test_events_only_group_is_dispatched_as_v2(self):
+        item = group_with_events((REAL["CreateSubnet"], False), (REAL["CreateRoute"], True))
+        table = mock.Mock()
+        table.delete_item.return_value = {"Attributes": item}
+        sent = []
+        with mock.patch.object(flusher, "_due_items", return_value=[item]), \
+                mock.patch.object(flusher, "_get_table", return_value=table), \
+                mock.patch.object(flusher, "dispatch", side_effect=sent.append), \
+                mock.patch.object(state_index, "managed_keys", return_value=set()), \
+                mock.patch.object(state_index, "prefixed_refs", return_value={"rtb-061aa3ff43c03b2df"}), \
+                mock.patch.dict(os.environ, {"WATCH_NAME_PREFIXES": "clickops-"}):
+            self.assertEqual(flusher.handler({}, None), {"dispatched": 1})
+        change = sent[0]
+        assert_matches_schema(self, change, SCHEMA)
+        self.assertEqual(change["schema_version"], 2)
+        self.assertEqual(change["resources"], [])
+        self.assertEqual({e["eventName"] for e in change["events"]}, {"CreateSubnet", "CreateRoute"})
+        times = [e["eventTime"] for e in change["events"]]
+        self.assertEqual(times, sorted(times))  # 시간 순서
+
+    def test_restore_keeps_events(self):
+        item = group_with_events((REAL["CreateSubnet"], False))
+        table = mock.Mock()
+        with mock.patch.object(flusher, "_get_table", return_value=table):
+            flusher._restore(item)
+        expression = table.update_item.call_args.kwargs["UpdateExpression"]
+        self.assertIn("#ev :ev", expression)
+        self.assertNotIn("#res", expression)
+
+
+class StateNamesTest(unittest.TestCase):
+    def test_prefixed_refs(self):
+        state = {"resources": [
+            {"mode": "managed", "type": "aws_route_table", "name": "public", "module": "module.vpc",
+             "instances": [{"attributes": {"id": "rtb-1", "arn": "arn:aws:ec2:x:1:route-table/rtb-1",
+                                           "tags": {"Name": "clickops-vpc-public"}}}]},
+            {"mode": "managed", "type": "aws_s3_bucket", "name": "logs",
+             "instances": [{"attributes": {"id": "team-logs", "bucket": "team-logs"}}]},
+            {"mode": "managed", "type": "aws_lambda_function", "name": "fn",
+             "instances": [{"attributes": {"id": "clickops-fn", "function_name": "clickops-fn"}}]},
+        ]}
+        named = state_index.index_names(state)
+        refs = state_index.prefixed_refs(["clickops-"], named)
+        self.assertEqual(refs, {"rtb-1", "arn:aws:ec2:x:1:route-table/rtb-1", "clickops-vpc-public", "clickops-fn"})
 
 
 if __name__ == "__main__":

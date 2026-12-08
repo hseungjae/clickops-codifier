@@ -1,0 +1,1026 @@
+[
+ {
+  "eventVersion": "1.11",
+  "userIdentity": {
+   "type": "AssumedRole",
+   "arn": "arn:aws:sts::123456789012:assumed-role/AWSReservedSSO_PowerUser_0123abcd/dev1@example.com",
+   "accountId": "123456789012"
+  },
+  "eventTime": "2026-12-08T02:13:06Z",
+  "eventSource": "lambda.amazonaws.com",
+  "eventName": "AddPermission20150331v2",
+  "awsRegion": "ap-northeast-2",
+  "sourceIPAddress": "203.0.113.10",
+  "userAgent": "AWS Internal",
+  "requestParameters": {
+   "functionName": "console-to-code-flusher",
+   "statementId": "AllowSchedule",
+   "action": "lambda:InvokeFunction",
+   "principal": "events.amazonaws.com",
+   "sourceArn": "arn:aws:events:ap-northeast-2:123456789012:rule/console-to-code-flush"
+  },
+  "responseElements": {
+   "statement": "{\"Sid\":\"AllowSchedule\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"events.amazonaws.com\"},\"Action\":\"lambda:InvokeFunction\",\"Resource\":\"arn:aws:lambda:ap-northeast-2:123456789012:function:console-to-code-flusher\",\"Condition\":{\"ArnLike\":{\"AWS:SourceArn\":\"arn:aws:events:ap-northeast-2:123456789012:rule/console-to-code-flush\"}}}"
+  },
+  "requestID": "ab339dd6-aa7f-42f7-bdfd-127402fb09eb",
+  "eventID": "32bbe69f-f61c-4522-b256-22867bab77b0",
+  "readOnly": false,
+  "resources": [
+   {
+    "accountId": "123456789012",
+    "type": "AWS::Lambda::Function",
+    "ARN": "arn:aws:lambda:ap-northeast-2:123456789012:function:console-to-code-flusher"
+   }
+  ],
+  "eventType": "AwsApiCall",
+  "managementEvent": true,
+  "recipientAccountId": "123456789012",
+  "eventCategory": "Management",
+  "sessionCredentialFromConsole": "true"
+ },
+ {
+  "eventVersion": "1.11",
+  "userIdentity": {
+   "type": "AssumedRole",
+   "arn": "arn:aws:sts::123456789012:assumed-role/AWSReservedSSO_PowerUser_0123abcd/dev1@example.com",
+   "accountId": "123456789012"
+  },
+  "eventTime": "2026-12-08T00:53:01Z",
+  "eventSource": "ec2.amazonaws.com",
+  "eventName": "AssociateRouteTable",
+  "awsRegion": "ap-northeast-2",
+  "sourceIPAddress": "203.0.113.10",
+  "userAgent": "AWS Internal",
+  "requestParameters": {
+   "routeTableId": "rtb-061aa3ff43c03b2df",
+   "subnetId": "subnet-0e49dceec57f3759d"
+  },
+  "responseElements": {
+   "requestId": "9c4cf390-7c21-4b97-99b7-70e515e042c3",
+   "associationId": "rtbassoc-02f97ee990a2f31a5",
+   "associationState": {
+    "state": "associated"
+   }
+  },
+  "requestID": "9c4cf390-7c21-4b97-99b7-70e515e042c3",
+  "eventID": "12ced776-aed0-4271-add4-886b49c53b25",
+  "readOnly": false,
+  "eventType": "AwsApiCall",
+  "managementEvent": true,
+  "recipientAccountId": "123456789012",
+  "eventCategory": "Management",
+  "sessionCredentialFromConsole": "true"
+ },
+ {
+  "eventVersion": "1.11",
+  "userIdentity": {
+   "type": "AssumedRole",
+   "arn": "arn:aws:sts::123456789012:assumed-role/AWSReservedSSO_PowerUser_0123abcd/dev1@example.com",
+   "accountId": "123456789012"
+  },
+  "eventTime": "2026-12-08T00:52:58Z",
+  "eventSource": "ec2.amazonaws.com",
+  "eventName": "AttachInternetGateway",
+  "awsRegion": "ap-northeast-2",
+  "sourceIPAddress": "203.0.113.10",
+  "userAgent": "AWS Internal",
+  "requestParameters": {
+   "internetGatewayId": "igw-06f6932a58795ea80",
+   "vpcId": "vpc-0b3ca119b2501c024"
+  },
+  "responseElements": {
+   "requestId": "5663564c-e3ff-4f67-ab75-e576c741797e",
+   "_return": true
+  },
+  "requestID": "5663564c-e3ff-4f67-ab75-e576c741797e",
+  "eventID": "cb248a00-10bb-4d84-81f8-d916a2ab06ab",
+  "readOnly": false,
+  "eventType": "AwsApiCall",
+  "managementEvent": true,
+  "recipientAccountId": "123456789012",
+  "eventCategory": "Management",
+  "sessionCredentialFromConsole": "true"
+ },
+ {
+  "eventVersion": "1.11",
+  "userIdentity": {
+   "type": "AssumedRole",
+   "arn": "arn:aws:sts::123456789012:assumed-role/AWSReservedSSO_PowerUser_0123abcd/dev1@example.com",
+   "accountId": "123456789012"
+  },
+  "eventTime": "2026-12-08T02:12:45Z",
+  "eventSource": "iam.amazonaws.com",
+  "eventName": "AttachRolePolicy",
+  "awsRegion": "us-east-1",
+  "sourceIPAddress": "203.0.113.10",
+  "userAgent": "AWS Internal",
+  "requestParameters": {
+   "roleName": "console-to-code-lambda",
+   "policyArn": "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+  },
+  "responseElements": null,
+  "requestID": "8600160d-bfb3-4e39-b866-7f819209547d",
+  "eventID": "acea93ff-4d5e-4580-93cf-147f7c50f8c2",
+  "readOnly": false,
+  "eventType": "AwsApiCall",
+  "managementEvent": true,
+  "recipientAccountId": "123456789012",
+  "eventCategory": "Management",
+  "sessionCredentialFromConsole": "true"
+ },
+ {
+  "eventVersion": "1.11",
+  "userIdentity": {
+   "type": "AssumedRole",
+   "arn": "arn:aws:sts::123456789012:assumed-role/AWSReservedSSO_PowerUser_0123abcd/dev1@example.com",
+   "accountId": "123456789012"
+  },
+  "eventTime": "2026-12-08T02:12:44Z",
+  "eventSource": "s3.amazonaws.com",
+  "eventName": "CreateBucket",
+  "awsRegion": "ap-northeast-2",
+  "sourceIPAddress": "203.0.113.10",
+  "userAgent": "AWS Internal",
+  "requestParameters": {
+   "CreateBucketConfiguration": {
+    "LocationConstraint": "ap-northeast-2",
+    "xmlns": "http://s3.amazonaws.com/doc/2006-03-01/",
+    "Tags": {
+     "Tag": {
+      "Value": "console-to-code",
+      "Key": "Project"
+     }
+    }
+   },
+   "bucketName": "console-to-code-cloudtrail-123456789012",
+   "Host": "console-to-code-cloudtrail-123456789012.s3.ap-northeast-2.amazonaws.com",
+   "x-amz-acl": "private"
+  },
+  "responseElements": null,
+  "additionalEventData": {
+   "SignatureVersion": "SigV4",
+   "CipherSuite": "TLS_AES_128_GCM_SHA256",
+   "bytesTransferredIn": 230,
+   "startTime": 1796695963513,
+   "AuthenticationMethod": "AuthHeader",
+   "endTime": 1796695964201,
+   "x-amz-id-2": "43XMYfREHM6mn2QMO1TmHyjqe5/aNvEbjBee8VbvAntIDYHnl0NKatI71c3+lgm4e3oeSmjH09mYAlG6V14pNrDgHGuu/cwT",
+   "httpStatusCode": 200,
+   "bytesTransferredOut": 0
+  },
+  "requestID": "4HK85XWVW7SHH16B",
+  "eventID": "394c7b4a-e95c-410c-8713-ec945d6d095e",
+  "readOnly": false,
+  "eventType": "AwsApiCall",
+  "managementEvent": true,
+  "recipientAccountId": "123456789012",
+  "eventCategory": "Management",
+  "sessionCredentialFromConsole": "true"
+ },
+ {
+  "eventVersion": "1.11",
+  "userIdentity": {
+   "type": "AssumedRole",
+   "arn": "arn:aws:sts::123456789012:assumed-role/AWSReservedSSO_PowerUser_0123abcd/dev1@example.com",
+   "accountId": "123456789012"
+  },
+  "eventTime": "2026-12-08T02:13:00Z",
+  "eventSource": "lambda.amazonaws.com",
+  "eventName": "CreateFunction20150331",
+  "awsRegion": "ap-northeast-2",
+  "sourceIPAddress": "203.0.113.10",
+  "userAgent": "AWS Internal",
+  "requestParameters": {
+   "functionName": "console-to-code-flusher",
+   "runtime": "python3.13",
+   "role": "arn:aws:iam::123456789012:role/console-to-code-lambda",
+   "handler": "flusher.handler",
+   "code": {},
+   "description": "",
+   "timeout": 120,
+   "memorySize": 128,
+   "publish": false,
+   "packageType": "Zip",
+   "environment": {},
+   "tags": {
+    "Project": "console-to-code"
+   }
+  },
+  "responseElements": {
+   "functionName": "console-to-code-flusher",
+   "functionArn": "arn:aws:lambda:ap-northeast-2:123456789012:function:console-to-code-flusher",
+   "runtime": "python3.13",
+   "role": "arn:aws:iam::123456789012:role/console-to-code-lambda",
+   "handler": "flusher.handler",
+   "codeSize": 9761,
+   "description": "",
+   "timeout": 120,
+   "memorySize": 128,
+   "lastModified": "2026-12-08T02:13:00.251+0000",
+   "codeSha256": "53/d1hl5TP/7rqB2cbnypPpt5GGZznIKn2fR4619gMM=",
+   "version": "$LATEST",
+   "environment": {},
+   "tracingConfig": {
+    "mode": "PassThrough"
+   },
+   "revisionId": "e178db21-e504-4672-aa48-8873a8d00b08",
+   "state": "Pending",
+   "stateReason": "The function is being created.",
+   "stateReasonCode": "Creating",
+   "packageType": "Zip",
+   "architectures": [
+    "x86_64"
+   ],
+   "ephemeralStorage": {
+    "size": 512
+   },
+   "snapStart": {
+    "applyOn": "None",
+    "optimizationStatus": "Off"
+   },
+   "runtimeVersionConfig": {
+    "runtimeVersionArn": "arn:aws:lambda:ap-northeast-2::runtime:94107394b7943d336b78c01af71e42f453f8186ba74ab877f115e1908ea07783"
+   },
+   "loggingConfig": {
+    "logFormat": "Text",
+    "logGroup": "/aws/lambda/console-to-code-flusher"
+   }
+  },
+  "requestID": "93d614a1-dffd-422a-834d-6c98fd93423e",
+  "eventID": "35258b72-e755-4394-8eed-908671c78d74",
+  "readOnly": false,
+  "resources": [
+   {
+    "accountId": "123456789012",
+    "type": "AWS::Lambda::Function",
+    "ARN": "arn:aws:lambda:ap-northeast-2:123456789012:function:console-to-code-flusher"
+   }
+  ],
+  "eventType": "AwsApiCall",
+  "managementEvent": true,
+  "recipientAccountId": "123456789012",
+  "eventCategory": "Management",
+  "sessionCredentialFromConsole": "true"
+ },
+ {
+  "eventVersion": "1.11",
+  "userIdentity": {
+   "type": "AssumedRole",
+   "arn": "arn:aws:sts::123456789012:assumed-role/AWSReservedSSO_PowerUser_0123abcd/dev1@example.com",
+   "accountId": "123456789012"
+  },
+  "eventTime": "2026-12-08T00:52:58Z",
+  "eventSource": "ec2.amazonaws.com",
+  "eventName": "CreateInternetGateway",
+  "awsRegion": "ap-northeast-2",
+  "sourceIPAddress": "203.0.113.10",
+  "userAgent": "AWS Internal",
+  "requestParameters": {
+   "tagSpecificationSet": {
+    "items": [
+     {
+      "resourceType": "internet-gateway",
+      "tags": [
+       {
+        "key": "Terraform",
+        "value": "true"
+       },
+       {
+        "key": "Name",
+        "value": "clickops-vpc"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "responseElements": {
+   "requestId": "85887e24-9b1e-47ea-ba26-41688c9a2a89",
+   "internetGateway": {
+    "internetGatewayId": "igw-06f6932a58795ea80",
+    "ownerId": "123456789012",
+    "attachmentSet": {},
+    "tagSet": {
+     "items": [
+      {
+       "key": "Terraform",
+       "value": "true"
+      },
+      {
+       "key": "Name",
+       "value": "clickops-vpc"
+      }
+     ]
+    },
+    "association": {}
+   }
+  },
+  "requestID": "85887e24-9b1e-47ea-ba26-41688c9a2a89",
+  "eventID": "b7eff5e6-5a22-47bf-a1a7-1059ec19eb8b",
+  "readOnly": false,
+  "eventType": "AwsApiCall",
+  "managementEvent": true,
+  "recipientAccountId": "123456789012",
+  "eventCategory": "Management",
+  "sessionCredentialFromConsole": "true"
+ },
+ {
+  "eventVersion": "1.11",
+  "userIdentity": {
+   "type": "AssumedRole",
+   "arn": "arn:aws:sts::123456789012:assumed-role/AWSReservedSSO_PowerUser_0123abcd/dev1@example.com",
+   "accountId": "123456789012"
+  },
+  "eventTime": "2026-12-08T02:12:43Z",
+  "eventSource": "logs.amazonaws.com",
+  "eventName": "CreateLogGroup",
+  "awsRegion": "ap-northeast-2",
+  "sourceIPAddress": "203.0.113.10",
+  "userAgent": "AWS Internal",
+  "requestParameters": {
+   "logGroupName": "/aws/lambda/console-to-code-collector",
+   "tags": {
+    "Project": "console-to-code"
+   }
+  },
+  "responseElements": null,
+  "requestID": "0ab08a60-9505-4058-8047-0d930f52b15f",
+  "eventID": "08ba06f7-d083-4319-bb8b-309c15528e09",
+  "readOnly": false,
+  "eventType": "AwsApiCall",
+  "apiVersion": "20140328",
+  "managementEvent": true,
+  "recipientAccountId": "123456789012",
+  "eventCategory": "Management",
+  "sessionCredentialFromConsole": "true"
+ },
+ {
+  "eventVersion": "1.11",
+  "userIdentity": {
+   "type": "AssumedRole",
+   "arn": "arn:aws:sts::123456789012:assumed-role/AWSReservedSSO_PowerUser_0123abcd/dev1@example.com",
+   "accountId": "123456789012"
+  },
+  "eventTime": "2026-12-08T02:12:44Z",
+  "eventSource": "iam.amazonaws.com",
+  "eventName": "CreateOpenIDConnectProvider",
+  "awsRegion": "us-east-1",
+  "sourceIPAddress": "203.0.113.10",
+  "userAgent": "AWS Internal",
+  "requestParameters": {
+   "url": "https://token.actions.githubusercontent.com",
+   "clientIDList": [
+    "sts.amazonaws.com"
+   ],
+   "thumbprintList": [
+    "ab9d0263244dd0326eb67015705a667e79cfe998"
+   ],
+   "tags": [
+    {
+     "key": "Project",
+     "value": "console-to-code"
+    }
+   ]
+  },
+  "responseElements": {
+   "openIDConnectProviderArn": "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com",
+   "tags": [
+    {
+     "key": "Project",
+     "value": "console-to-code"
+    }
+   ]
+  },
+  "requestID": "962ea072-2269-4eb3-b40d-23c7563f150d",
+  "eventID": "0b08944d-7b5b-46b4-a8ae-69e7f764c7e2",
+  "readOnly": false,
+  "eventType": "AwsApiCall",
+  "managementEvent": true,
+  "recipientAccountId": "123456789012",
+  "eventCategory": "Management",
+  "sessionCredentialFromConsole": "true"
+ },
+ {
+  "eventVersion": "1.11",
+  "userIdentity": {
+   "type": "AssumedRole",
+   "arn": "arn:aws:sts::123456789012:assumed-role/AWSReservedSSO_PowerUser_0123abcd/dev1@example.com",
+   "accountId": "123456789012"
+  },
+  "eventTime": "2026-12-08T02:12:44Z",
+  "eventSource": "iam.amazonaws.com",
+  "eventName": "CreateRole",
+  "awsRegion": "us-east-1",
+  "sourceIPAddress": "203.0.113.10",
+  "userAgent": "AWS Internal",
+  "requestParameters": {
+   "path": "/",
+   "roleName": "console-to-code-readonly",
+   "assumeRolePolicyDocument": "{\"Statement\":[{\"Action\":\"sts:AssumeRoleWithWebIdentity\",\"Condition\":{\"StringEquals\":{\"token.actions.githubusercontent.com:aud\":\"sts.amazonaws.com\",\"token.actions.githubusercontent.com:sub\":\"repo:example-org/test-tf-code:ref:refs/heads/main\"}},\"Effect\":\"Allow\",\"Principal\":{\"Federated\":\"arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com\"}}],\"Version\":\"2012-10-17\"}",
+   "maxSessionDuration": 3600,
+   "tags": [
+    {
+     "key": "Project",
+     "value": "console-to-code"
+    }
+   ]
+  },
+  "responseElements": {
+   "role": {
+    "path": "/",
+    "roleName": "console-to-code-readonly",
+    "roleId": "AROAEXAMPLEROLEID0001",
+    "arn": "arn:aws:iam::123456789012:role/console-to-code-readonly",
+    "createDate": "2026-12-08T02:12:44Z",
+    "assumeRolePolicyDocument": "%7B%22Statement%22%3A%5B%7B%22Action%22%3A%22sts%3AAssumeRoleWithWebIdentity%22%2C%22Condition%22%3A%7B%22StringEquals%22%3A%7B%22token.actions.githubusercontent.com%3Aaud%22%3A%22sts.amazonaws.com%22%2C%22token.actions.githubusercontent.com%3Asub%22%3A%22repo%3Aexample-org%2Ftest-tf-code%3Aref%3Arefs%2Fheads%2Fmain%22%7D%7D%2C%22Effect%22%3A%22Allow%22%2C%22Principal%22%3A%7B%22Federated%22%3A%22arn%3Aaws%3Aiam%3A%3A123456789012%3Aoidc-provider%2Ftoken.actions.githubusercontent.com%22%7D%7D%5D%2C%22Version%22%3A%222012-10-17%22%7D",
+    "tags": [
+     {
+      "key": "Project",
+      "value": "console-to-code"
+     }
+    ]
+   }
+  },
+  "requestID": "ea79ae23-3ee9-405b-81de-8abc07bee54a",
+  "eventID": "49552417-4823-4d2f-91d7-129224801f84",
+  "readOnly": false,
+  "eventType": "AwsApiCall",
+  "managementEvent": true,
+  "recipientAccountId": "123456789012",
+  "eventCategory": "Management",
+  "sessionCredentialFromConsole": "true"
+ },
+ {
+  "eventVersion": "1.11",
+  "userIdentity": {
+   "type": "AssumedRole",
+   "arn": "arn:aws:sts::123456789012:assumed-role/AWSReservedSSO_PowerUser_0123abcd/dev1@example.com",
+   "accountId": "123456789012"
+  },
+  "eventTime": "2026-12-08T00:52:59Z",
+  "eventSource": "ec2.amazonaws.com",
+  "eventName": "CreateRoute",
+  "awsRegion": "ap-northeast-2",
+  "sourceIPAddress": "203.0.113.10",
+  "userAgent": "AWS Internal",
+  "requestParameters": {
+   "routeTableId": "rtb-061aa3ff43c03b2df",
+   "destinationCidrBlock": "0.0.0.0/0",
+   "gatewayId": "igw-06f6932a58795ea80"
+  },
+  "responseElements": {
+   "requestId": "2274d572-d374-461a-ab10-95ee497f06c6",
+   "_return": true
+  },
+  "requestID": "2274d572-d374-461a-ab10-95ee497f06c6",
+  "eventID": "709e8e15-169e-489b-9d82-a872e1ee8669",
+  "readOnly": false,
+  "eventType": "AwsApiCall",
+  "managementEvent": true,
+  "recipientAccountId": "123456789012",
+  "eventCategory": "Management",
+  "sessionCredentialFromConsole": "true"
+ },
+ {
+  "eventVersion": "1.11",
+  "userIdentity": {
+   "type": "AssumedRole",
+   "arn": "arn:aws:sts::123456789012:assumed-role/AWSReservedSSO_PowerUser_0123abcd/dev1@example.com",
+   "accountId": "123456789012"
+  },
+  "eventTime": "2026-12-08T00:52:58Z",
+  "eventSource": "ec2.amazonaws.com",
+  "eventName": "CreateRouteTable",
+  "awsRegion": "ap-northeast-2",
+  "sourceIPAddress": "203.0.113.10",
+  "userAgent": "AWS Internal",
+  "requestParameters": {
+   "vpcId": "vpc-0b3ca119b2501c024",
+   "tagSpecificationSet": {
+    "items": [
+     {
+      "resourceType": "route-table",
+      "tags": [
+       {
+        "key": "Terraform",
+        "value": "true"
+       },
+       {
+        "key": "Name",
+        "value": "clickops-vpc-public"
+       }
+      ]
+     }
+    ]
+   },
+   "clientToken": "terraform-3FC0gLPssCruT3p7GoNsSpDUjJ"
+  },
+  "responseElements": {
+   "requestId": "4f211150-4604-411b-a71e-d0597067c0a5",
+   "routeTable": {
+    "routeTableId": "rtb-061aa3ff43c03b2df",
+    "vpcId": "vpc-0b3ca119b2501c024",
+    "ownerId": "123456789012",
+    "routeSet": {
+     "items": [
+      {
+       "destinationCidrBlock": "10.0.0.0/16",
+       "gatewayId": "local",
+       "state": "active",
+       "origin": "CreateRouteTable"
+      }
+     ]
+    },
+    "associationSet": {},
+    "propagatingVgwSet": {},
+    "tagSet": {
+     "items": [
+      {
+       "key": "Terraform",
+       "value": "true"
+      },
+      {
+       "key": "Name",
+       "value": "clickops-vpc-public"
+      }
+     ]
+    }
+   },
+   "clientToken": "terraform-3FC0gLPssCruT3p7GoNsSpDUjJ"
+  },
+  "requestID": "4f211150-4604-411b-a71e-d0597067c0a5",
+  "eventID": "4225e08c-d03c-4f03-83fe-b45ff1b15e01",
+  "readOnly": false,
+  "eventType": "AwsApiCall",
+  "managementEvent": true,
+  "recipientAccountId": "123456789012",
+  "eventCategory": "Management",
+  "sessionCredentialFromConsole": "true"
+ },
+ {
+  "eventVersion": "1.11",
+  "userIdentity": {
+   "type": "AssumedRole",
+   "arn": "arn:aws:sts::123456789012:assumed-role/AWSReservedSSO_PowerUser_0123abcd/dev1@example.com",
+   "accountId": "123456789012"
+  },
+  "eventTime": "2026-12-08T02:12:43Z",
+  "eventSource": "secretsmanager.amazonaws.com",
+  "eventName": "CreateSecret",
+  "awsRegion": "ap-northeast-2",
+  "sourceIPAddress": "203.0.113.10",
+  "userAgent": "AWS Internal",
+  "requestParameters": {
+   "name": "console-to-code/github-token",
+   "clientRequestToken": "terraform-lWHTblZBXs9WHyiXKrzNJglURV",
+   "description": "",
+   "forceOverwriteReplicaSecret": false
+  },
+  "responseElements": {
+   "arn": "arn:aws:secretsmanager:ap-northeast-2:123456789012:secret:console-to-code/github-token-qbIqGP"
+  },
+  "requestID": "3b93a53a-bb92-4f3f-a71e-47b63e19db7d",
+  "eventID": "0331afd4-bf99-4c57-8678-32ae3a73fe72",
+  "readOnly": false,
+  "eventType": "AwsApiCall",
+  "managementEvent": true,
+  "recipientAccountId": "123456789012",
+  "eventCategory": "Management",
+  "sessionCredentialFromConsole": "true"
+ },
+ {
+  "eventVersion": "1.11",
+  "userIdentity": {
+   "type": "AssumedRole",
+   "arn": "arn:aws:sts::123456789012:assumed-role/AWSReservedSSO_PowerUser_0123abcd/dev1@example.com",
+   "accountId": "123456789012"
+  },
+  "eventTime": "2026-12-08T03:44:23Z",
+  "eventSource": "ec2.amazonaws.com",
+  "eventName": "CreateSecurityGroup",
+  "awsRegion": "ap-northeast-2",
+  "sourceIPAddress": "203.0.113.10",
+  "userAgent": "AWS Internal",
+  "requestParameters": {
+   "groupName": "clickops-test",
+   "groupDescription": "clickops-test",
+   "vpcId": "vpc-0b3ca119b2501c024"
+  },
+  "responseElements": {
+   "requestId": "360380fe-d934-4792-86a1-559c99f4e761",
+   "_return": true,
+   "groupId": "sg-015906ed2aac8adc4",
+   "securityGroupArn": "arn:aws:ec2:ap-northeast-2:123456789012:security-group/sg-015906ed2aac8adc4"
+  },
+  "requestID": "360380fe-d934-4792-86a1-559c99f4e761",
+  "eventID": "432a54c6-99d9-48bb-9ced-ddf0f9d4fee3",
+  "readOnly": false,
+  "eventType": "AwsApiCall",
+  "managementEvent": true,
+  "recipientAccountId": "123456789012",
+  "eventCategory": "Management",
+  "sessionCredentialFromConsole": "true"
+ },
+ {
+  "eventVersion": "1.11",
+  "userIdentity": {
+   "type": "AssumedRole",
+   "arn": "arn:aws:sts::123456789012:assumed-role/AWSReservedSSO_PowerUser_0123abcd/dev1@example.com",
+   "accountId": "123456789012"
+  },
+  "eventTime": "2026-12-08T00:53:01Z",
+  "eventSource": "ec2.amazonaws.com",
+  "eventName": "CreateSubnet",
+  "awsRegion": "ap-northeast-2",
+  "sourceIPAddress": "203.0.113.10",
+  "userAgent": "AWS Internal",
+  "requestParameters": {
+   "vpcId": "vpc-0b3ca119b2501c024",
+   "cidrBlock": "10.0.103.0/24",
+   "availabilityZone": "ap-northeast-2c",
+   "tagSpecificationSet": {
+    "items": [
+     {
+      "resourceType": "subnet",
+      "tags": [
+       {
+        "key": "Name",
+        "value": "clickops-subnet-pub-c"
+       },
+       {
+        "key": "Terraform",
+        "value": "true"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "responseElements": {
+   "requestId": "0c7f451b-437c-4381-9880-adb0d17642ef",
+   "subnet": {
+    "subnetId": "subnet-0e49dceec57f3759d",
+    "subnetArn": "arn:aws:ec2:ap-northeast-2:123456789012:subnet/subnet-0e49dceec57f3759d",
+    "state": "available",
+    "vpcId": "vpc-0b3ca119b2501c024",
+    "cidrBlock": "10.0.103.0/24",
+    "ipv6CidrBlockAssociationSet": {},
+    "availableIpAddressCount": 251,
+    "availabilityZone": "ap-northeast-2c",
+    "availabilityZoneId": "apne2-az3",
+    "ownerId": "123456789012",
+    "defaultForAz": false,
+    "mapPublicIpOnLaunch": false,
+    "assignIpv6AddressOnCreation": false,
+    "tagSet": {
+     "items": [
+      {
+       "key": "Terraform",
+       "value": "true"
+      },
+      {
+       "key": "Name",
+       "value": "clickops-subnet-pub-c"
+      }
+     ]
+    },
+    "mapCustomerOwnedIpOnLaunch": false,
+    "privateDnsNameOptionsOnLaunch": {
+     "hostnameType": "ip-name",
+     "enableResourceNameDnsARecord": false,
+     "enableResourceNameDnsAAAARecord": false
+    },
+    "ipv6Native": false,
+    "enableDns64": false
+   }
+  },
+  "requestID": "0c7f451b-437c-4381-9880-adb0d17642ef",
+  "eventID": "a85251f5-c42c-4624-b166-9cd7a4d61d6b",
+  "readOnly": false,
+  "eventType": "AwsApiCall",
+  "managementEvent": true,
+  "recipientAccountId": "123456789012",
+  "eventCategory": "Management",
+  "sessionCredentialFromConsole": "true"
+ },
+ {
+  "eventVersion": "1.11",
+  "userIdentity": {
+   "type": "AssumedRole",
+   "arn": "arn:aws:sts::123456789012:assumed-role/AWSReservedSSO_PowerUser_0123abcd/dev1@example.com",
+   "accountId": "123456789012"
+  },
+  "eventTime": "2026-12-08T02:12:43Z",
+  "eventSource": "dynamodb.amazonaws.com",
+  "eventName": "CreateTable",
+  "awsRegion": "ap-northeast-2",
+  "sourceIPAddress": "203.0.113.10",
+  "userAgent": "AWS Internal",
+  "requestParameters": {
+   "attributeDefinitions": [
+    {
+     "attributeName": "group_key",
+     "attributeType": "S"
+    }
+   ],
+   "tableName": "console-to-code-groups",
+   "keySchema": [
+    {
+     "attributeName": "group_key",
+     "keyType": "HASH"
+    }
+   ],
+   "billingMode": "PAY_PER_REQUEST",
+   "tags": [
+    {
+     "key": "Project",
+     "value": "console-to-code"
+    }
+   ]
+  },
+  "responseElements": {
+   "tableDescription": {
+    "attributeDefinitions": [
+     {
+      "attributeName": "group_key",
+      "attributeType": "S"
+     }
+    ],
+    "tableName": "console-to-code-groups",
+    "keySchema": [
+     {
+      "attributeName": "group_key",
+      "keyType": "HASH"
+     }
+    ],
+    "tableStatus": "CREATING",
+    "creationDateTime": "2026-12-08T02:12:43Z",
+    "provisionedThroughput": {
+     "numberOfDecreasesToday": 0,
+     "readCapacityUnits": 0,
+     "writeCapacityUnits": 0
+    },
+    "tableSizeBytes": 0,
+    "itemCount": 0,
+    "tableArn": "arn:aws:dynamodb:ap-northeast-2:123456789012:table/console-to-code-groups",
+    "tableId": "d264de41-c8d7-4e12-827c-7a0ef9bce98f",
+    "tableThroughputModeSummary": {
+     "tableThroughputMode": "PAY_PER_REQUEST"
+    },
+    "billingModeSummary": {
+     "billingMode": "PAY_PER_REQUEST"
+    },
+    "deletionProtectionEnabled": false
+   }
+  },
+  "requestID": "IID1J0L6HA0LV2R0DMEE17MME3VV4KQNSO5AEMVJF66Q9ASUAAJG",
+  "eventID": "1097e3b7-d97d-42fa-8790-ec9343f497c9",
+  "readOnly": false,
+  "resources": [
+   {
+    "accountId": "123456789012",
+    "type": "AWS::DynamoDB::Table",
+    "ARN": "arn:aws:dynamodb:ap-northeast-2:123456789012:table/console-to-code-groups"
+   }
+  ],
+  "eventType": "AwsApiCall",
+  "apiVersion": "2012-08-10",
+  "managementEvent": true,
+  "recipientAccountId": "123456789012",
+  "eventCategory": "Management",
+  "sessionCredentialFromConsole": "true"
+ },
+ {
+  "eventVersion": "1.11",
+  "userIdentity": {
+   "type": "AssumedRole",
+   "arn": "arn:aws:sts::123456789012:assumed-role/AWSReservedSSO_PowerUser_0123abcd/dev1@example.com",
+   "accountId": "123456789012"
+  },
+  "eventTime": "2026-12-08T02:12:45Z",
+  "eventSource": "cloudtrail.amazonaws.com",
+  "eventName": "CreateTrail",
+  "awsRegion": "ap-northeast-2",
+  "sourceIPAddress": "203.0.113.10",
+  "userAgent": "AWS Internal",
+  "requestParameters": {
+   "name": "console-to-code-trail",
+   "s3BucketName": "console-to-code-cloudtrail-123456789012",
+   "includeGlobalServiceEvents": true,
+   "isMultiRegionTrail": true,
+   "tagsList": [
+    {
+     "key": "Project",
+     "value": "console-to-code"
+    }
+   ]
+  },
+  "responseElements": {
+   "name": "console-to-code-trail",
+   "s3BucketName": "console-to-code-cloudtrail-123456789012",
+   "includeGlobalServiceEvents": true,
+   "isMultiRegionTrail": true,
+   "trailARN": "arn:aws:cloudtrail:ap-northeast-2:123456789012:trail/console-to-code-trail",
+   "logFileValidationEnabled": false,
+   "isOrganizationTrail": false,
+   "recursiveLogging": true
+  },
+  "requestID": "1d0bbc2f-bc4a-43e9-9941-15738368933b",
+  "eventID": "2ca3f85c-0a8a-4c9b-ae67-616d267626de",
+  "readOnly": false,
+  "resources": [
+   {
+    "accountId": "123456789012",
+    "type": "AWS::CloudTrail::Trail",
+    "ARN": "arn:aws:cloudtrail:ap-northeast-2:123456789012:trail/console-to-code-trail"
+   }
+  ],
+  "eventType": "AwsApiCall",
+  "managementEvent": true,
+  "recipientAccountId": "123456789012",
+  "eventCategory": "Management",
+  "sessionCredentialFromConsole": "true"
+ },
+ {
+  "eventVersion": "1.11",
+  "userIdentity": {
+   "type": "AssumedRole",
+   "arn": "arn:aws:sts::123456789012:assumed-role/AWSReservedSSO_PowerUser_0123abcd/dev1@example.com",
+   "accountId": "123456789012"
+  },
+  "eventTime": "2026-12-08T00:52:57Z",
+  "eventSource": "ec2.amazonaws.com",
+  "eventName": "CreateVpc",
+  "awsRegion": "ap-northeast-2",
+  "sourceIPAddress": "203.0.113.10",
+  "userAgent": "AWS Internal",
+  "requestParameters": {
+   "cidrBlock": "10.0.0.0/16",
+   "instanceTenancy": "default",
+   "amazonProvidedIpv6CidrBlock": false,
+   "tagSpecificationSet": {
+    "items": [
+     {
+      "resourceType": "vpc",
+      "tags": [
+       {
+        "key": "Name",
+        "value": "clickops-vpc"
+       },
+       {
+        "key": "Terraform",
+        "value": "true"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "responseElements": {
+   "requestId": "6133ae9d-f9c1-4976-a532-b27415ac7f27",
+   "vpc": {
+    "vpcId": "vpc-0b3ca119b2501c024",
+    "state": "pending",
+    "ownerId": "123456789012",
+    "cidrBlock": "10.0.0.0/16",
+    "cidrBlockAssociationSet": {
+     "items": [
+      {
+       "cidrBlock": "10.0.0.0/16",
+       "associationId": "vpc-cidr-assoc-0b007ab2510441d1e",
+       "cidrBlockState": {
+        "state": "associated"
+       }
+      }
+     ]
+    },
+    "ipv6CidrBlockAssociationSet": {},
+    "dhcpOptionsId": "dopt-0e3ac897dceaffddd",
+    "instanceTenancy": "default",
+    "tagSet": {
+     "items": [
+      {
+       "key": "Terraform",
+       "value": "true"
+      },
+      {
+       "key": "Name",
+       "value": "clickops-vpc"
+      }
+     ]
+    },
+    "isDefault": false
+   }
+  },
+  "requestID": "6133ae9d-f9c1-4976-a532-b27415ac7f27",
+  "eventID": "d40acd0f-f7c3-4f3a-ba15-ba8883409986",
+  "readOnly": false,
+  "eventType": "AwsApiCall",
+  "managementEvent": true,
+  "recipientAccountId": "123456789012",
+  "eventCategory": "Management",
+  "sessionCredentialFromConsole": "true"
+ },
+ {
+  "eventVersion": "1.11",
+  "userIdentity": {
+   "type": "AssumedRole",
+   "arn": "arn:aws:sts::123456789012:assumed-role/AWSReservedSSO_PowerUser_0123abcd/dev1@example.com",
+   "accountId": "123456789012"
+  },
+  "eventTime": "2026-12-08T02:12:54Z",
+  "eventSource": "iam.amazonaws.com",
+  "eventName": "PutRolePolicy",
+  "awsRegion": "us-east-1",
+  "sourceIPAddress": "203.0.113.10",
+  "userAgent": "AWS Internal",
+  "requestParameters": {
+   "roleName": "console-to-code-lambda",
+   "policyName": "console-to-code-lambda",
+   "policyDocument": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Action\":[\"dynamodb:UpdateItem\",\"dynamodb:Scan\",\"dynamodb:DeleteItem\"],\"Effect\":\"Allow\",\"Resource\":\"arn:aws:dynamodb:ap-northeast-2:123456789012:table/console-to-code-groups\",\"Sid\":\"Groups\"},{\"Action\":\"ec2:DescribeSecurityGroups\",\"Effect\":\"Allow\",\"Resource\":\"*\",\"Sid\":\"SecurityGroupName\"},{\"Action\":\"secretsmanager:GetSecretValue\",\"Effect\":\"Allow\",\"Resource\":\"arn:aws:secretsmanager:ap-northeast-2:123456789012:secret:console-to-code/github-token-qbIqGP\",\"Sid\":\"GitHubToken\"},{\"Action\":\"s3:ListBucket\",\"Effect\":\"Allow\",\"Resource\":\"arn:aws:s3:::clickops-s3-backend\",\"Sid\":\"StateList\"},{\"Action\":\"s3:GetObject\",\"Effect\":\"Allow\",\"Resource\":\"arn:aws:s3:::clickops-s3-backend/*\",\"Sid\":\"StateRead\"}]}"
+  },
+  "responseElements": null,
+  "requestID": "ee23275c-7ef0-4372-8436-eb9549a96d93",
+  "eventID": "d2df160d-1586-49cf-a07a-fddd813f9f1a",
+  "readOnly": false,
+  "eventType": "AwsApiCall",
+  "managementEvent": true,
+  "recipientAccountId": "123456789012",
+  "eventCategory": "Management",
+  "sessionCredentialFromConsole": "true"
+ },
+ {
+  "eventVersion": "1.11",
+  "userIdentity": {
+   "type": "AssumedRole",
+   "arn": "arn:aws:sts::123456789012:assumed-role/AWSReservedSSO_PowerUser_0123abcd/dev1@example.com",
+   "accountId": "123456789012"
+  },
+  "eventTime": "2026-12-08T02:12:43Z",
+  "eventSource": "events.amazonaws.com",
+  "eventName": "PutRule",
+  "awsRegion": "ap-northeast-2",
+  "sourceIPAddress": "203.0.113.10",
+  "userAgent": "AWS Internal",
+  "requestParameters": {
+   "name": "console-to-code-flush",
+   "scheduleExpression": "rate(1 minute)",
+   "tags": [
+    {
+     "key": "Project",
+     "value": "console-to-code"
+    }
+   ],
+   "eventBusName": "default"
+  },
+  "responseElements": {
+   "ruleArn": "arn:aws:events:ap-northeast-2:123456789012:rule/console-to-code-flush"
+  },
+  "requestID": "7db14f3a-6408-4874-ad5d-fbd12c15d0c4",
+  "eventID": "22ee1439-e1ab-4d63-a6b1-3fc045144d9a",
+  "readOnly": false,
+  "eventType": "AwsApiCall",
+  "apiVersion": "2015-10-07",
+  "managementEvent": true,
+  "recipientAccountId": "123456789012",
+  "eventCategory": "Management",
+  "sessionCredentialFromConsole": "true"
+ },
+ {
+  "eventVersion": "1.11",
+  "userIdentity": {
+   "type": "AssumedRole",
+   "arn": "arn:aws:sts::123456789012:assumed-role/AWSReservedSSO_PowerUser_0123abcd/dev1@example.com",
+   "accountId": "123456789012"
+  },
+  "eventTime": "2026-12-08T02:13:06Z",
+  "eventSource": "events.amazonaws.com",
+  "eventName": "PutTargets",
+  "awsRegion": "ap-northeast-2",
+  "sourceIPAddress": "203.0.113.10",
+  "userAgent": "AWS Internal",
+  "requestParameters": {
+   "rule": "console-to-code-flush",
+   "eventBusName": "default",
+   "targets": [
+    {
+     "id": "terraform-ndA1FBHZxfJPmrC0LazFGJm0vg",
+     "arn": "arn:aws:lambda:ap-northeast-2:123456789012:function:console-to-code-flusher"
+    }
+   ]
+  },
+  "responseElements": {
+   "failedEntryCount": 0,
+   "failedEntries": []
+  },
+  "requestID": "4cf59742-5ee1-433e-a699-51637d011f01",
+  "eventID": "990ee8e6-27d2-457c-93c5-997cd695ccfb",
+  "readOnly": false,
+  "eventType": "AwsApiCall",
+  "apiVersion": "2015-10-07",
+  "managementEvent": true,
+  "recipientAccountId": "123456789012",
+  "eventCategory": "Management",
+  "sessionCredentialFromConsole": "true"
+ }
+]

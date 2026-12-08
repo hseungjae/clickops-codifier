@@ -21,7 +21,9 @@ terraform apply
 | `state_bucket` | 인프라 레포의 state가 있는 버킷. 여기 state에 있는 리소스는 "이미 코드로 관리 중"으로 보고 건너뛴다 |
 | `github_repo` | 봇을 설치할 인프라 레포 (`owner/name`) |
 | `github_repo_immutable` | 레포가 OIDC immutable subject를 쓰면 필요하다. `gh api repos/<레포>/actions/oidc/customization/sub`로 확인한다 |
-| `watch_name_prefixes` | 이름이 이 prefix로 시작하는 리소스만 PR로 만든다. 비우면 전부 |
+| `watch_name_prefixes` | 이름이 이 prefix로 시작하는 리소스만 PR로 만든다. 비우면 전부. 이름이 없는 리소스(경로 등)는 가리키는 부모의 이름으로 본다 |
+| `watch_unknown_events` | 기본 `true`. `mapping.py`의 `HANDLERS`에 없는 리소스도 Claude 추론으로 옮긴다. `false`면 `HANDLERS`에 있는 것만 |
+| `ignored_events` | 무시할 생성 이벤트. `"CreateDefaultVpc"`나 `"ec2:CreateDefaultVpc"` 형식, `*` 가능. 콘솔이 화면용으로 부르는 생성 호출이 보이면 넣는다 |
 | `identity_map` | 사람 이름 → GitHub·Slack ID. 키는 IAM 사용자 이름, SSO면 이메일. 없으면 리뷰어는 `CONSOLE_TO_CODE_REVIEWERS`로 가고 DM은 안 간다 |
 | `create_cloudtrail`, `create_github_oidc_provider` | 계정에 CloudTrail 트레일이나 GitHub OIDC 공급자가 없으면 `true` |
 
@@ -65,7 +67,7 @@ state 버킷이 다른 계정에 있으면, 그 버킷 정책에서 `console-to-
    | 변수 | `CONSOLE_TO_CODE_APP_ID` | GitHub App ID |
    | 시크릿 | `CONSOLE_TO_CODE_APP_KEY` | 개인 키 파일 내용 전체 |
    | 변수 | `TF_STATE_BUCKET` | state 버킷 이름 |
-   | 시크릿 | `ANTHROPIC_API_KEY` | Claude API 키. 없어도 돌지만 대부분 draft PR이 되고 모듈 모드도 거의 통과하지 못한다 |
+   | 시크릿 | `ANTHROPIC_API_KEY` | Claude API 키. 없어도 돌지만 대부분 draft PR이 되고 모듈 모드도 거의 통과하지 못한다. `HANDLERS` 밖의 리소스는 전부 "직접 옮겨야 함"이 된다 |
 
    선택:
 
@@ -88,14 +90,14 @@ state 버킷이 다른 계정에 있으면, 그 버킷 정책에서 `console-to-
 - **단위 테스트:** `python3 -m unittest discover -s tests`. AWS·Terraform·API 없이 돈다.
 - **워크플로만:** 인프라 레포 Actions에서 `console-to-code`를 수동 실행한다.
   `change_json`에는 [`contract/example-change.json`](../contract/example-change.json)의 ID를 실제 리소스로 바꿔 넣는다.
-- **전체:** 콘솔에서 prefix로 시작하는 보안 그룹을 만들고 5분 안에 PR이 오는지 본다.
+- **전체:** 콘솔에서 prefix로 시작하는 보안 그룹(`HANDLERS`)과 로그 그룹(Claude 추론)을 만들고 5분 안에 PR이 오는지 본다.
 
 PR이 안 오면 이 순서로 확인한다.
 
 | 어디 | 무엇을 보나 |
 |---|---|
-| `/aws/lambda/console-to-code-collector` 로그 | `queued`면 감지 성공. `filtered`는 prefix에 안 맞음, `unsupported`는 지원하지 않는 이벤트 |
-| `/aws/lambda/console-to-code-flusher` 로그 | `dispatched`면 GitHub로 보낸 것 |
+| `/aws/lambda/console-to-code-collector` 로그 | `queued`(HANDLERS 리소스)나 `queued_event`(원본 이벤트)면 감지 성공. `pending: true`는 이름이 없어 flusher가 정한다. `filtered`는 prefix에 안 맞음, `unsupported`는 생성 이벤트가 아니거나 `ignored_events`에 걸림 |
+| `/aws/lambda/console-to-code-flusher` 로그 | `dispatched`면 GitHub로 보낸 것. `filtered`는 이름 없는 이벤트가 prefix 리소스와 이어지지 않아 버린 것, `skipped`는 이미 관리 중인 리소스뿐인 묶음 |
 | 인프라 레포 Actions | 실행 기록과 실패한 단계 |
 
 ## 결과
@@ -104,13 +106,19 @@ PR이 안 오면 이 순서로 확인한다.
 |---|---|---|
 | `ok` | lint와 plan 검증 통과 (import만, 변경 0) | 일반 PR + 바꾼 사람에게 DM + 기록 채널 |
 | `needs_human` | 3회 안에 문제를 못 고침 | draft PR + DM + 기록 채널 |
-| `skipped` | 모든 리소스가 이미 코드로 관리 중 | 아무것도 안 함 |
+| `manual` | 가져올 리소스를 하나도 확정하지 못함 (추론 실패, import 실패, 비밀 값 타입 등) | PR 없이 "직접 옮겨야 함" DM + 기록 채널 |
+| `skipped` | 모든 리소스가 이미 코드로 관리 중이거나 새 리소스가 아님 | 아무것도 안 함 |
+
+PR을 만들 때도 옮기지 못한 변경이 있으면 PR 설명의 "직접 옮겨야 하는 변경"에 적는다.
 | `failed` | 생성이나 PR 단계 실패 | 기록 채널에만 남기고 워크플로 실패 |
 
 ## 알아둘 점
 
 - 봇은 plan까지만 한다. 머지한 뒤 apply는 팀의 apply 파이프라인(없으면 사람)이 한다.
-- 지원하는 리소스는 보안 그룹과 규칙, S3 버킷과 설정 4종, IAM 역할·정책·정책 연결·인라인 정책이다.
-  늘리려면 `src/detector/mapping.py`의 `HANDLERS`에 추가한다.
-- Claude API로 가는 데이터: 생성된 HCL(태그·설명 같은 설정값), 참조 표, 인프라 레포의 기존 `.tf` 일부.
+- 리소스 종류는 가리지 않는다. 두 갈래로 처리한다. 자세한 흐름은 [아키텍처](architecture.md)에 있다.
+  - `src/detector/mapping.py`의 `HANDLERS`에 있는 12종(보안 그룹·규칙, S3 버킷·설정, IAM 역할·정책 등)은 감지기가 바로 타입과 ID로 바꾼다.
+  - 나머지 생성 이벤트는 원본을 보내고, 생성기에서 Claude가 타입과 import ID를 추론한다. 코드가 검증하고 import로 확인한 것만 쓴다.
+  - 자주 나오는 타입을 빠르고 정확하게 하려면 `HANDLERS`에 추가한다.
+- Claude API로 가는 데이터: 다듬은 CloudTrail 이벤트(요청·응답 값), 생성된 HCL(태그·설명 같은 설정값), 참조 표, 인프라 레포의 기존 `.tf` 일부.
   외부 전송이 안 되면 `CONSOLE_TO_CODE_LLM=off`로 둔다.
+- 다루는 타입이 많아지면 민감한 설정값이 PR에 보일 가능성도 커진다. 인프라 레포는 비공개로 두는 것을 권장한다.

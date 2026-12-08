@@ -2,6 +2,10 @@
 
 묶음 키 = 계정#범위(리전 또는 global)#사람. 같은 사람이 1분 동안 조용해지면
 flusher가 묶음 하나를 변경 이벤트 하나로 만들어 B에 보낸다.
+
+- HANDLERS에 있는 이벤트는 리소스로 바꿔 `resources`에 쌓는다.
+- 나머지 생성 이벤트는 다듬은 원본을 `events`에 쌓는다 (WATCH_UNKNOWN_EVENTS가 꺼져 있으면 버린다).
+  자기 이름이 없는 이벤트(CreateRoute 등)는 pending으로 두고, flusher가 부모를 보고 남길지 정한다.
 """
 from __future__ import annotations
 
@@ -14,12 +18,14 @@ import time
 from typing import List, Optional, Tuple
 
 from identity import principal_name
-from mapping import Resource, extract, scope_of
+from mapping import (Resource, extract, handled, is_create_event, matches_prefix, name_candidates,
+                     scope_of, stored_event, stub_event)
 
 log = logging.getLogger()
 log.setLevel(logging.INFO)
 
 TTL_SECONDS = 7 * 24 * 3600
+MAX_EVENTS_PER_GROUP = 50  # 넘으면 eventID만 남긴다 (DynamoDB 항목 400KB 한도)
 _table = None
 
 
@@ -33,6 +39,11 @@ def _get_table():
 
 def _csv_env(name: str) -> list:
     return [x.strip() for x in os.environ.get(name, "").split(",") if x.strip()]
+
+
+def _flag_env(name: str, default: bool) -> bool:
+    value = os.environ.get(name)
+    return default if value is None else value.strip().lower() in ("1", "true", "yes", "on")
 
 
 def is_console_change(detail: dict) -> bool:
@@ -105,9 +116,11 @@ def handler(event, context):
     if allowed and scope not in allowed:
         return {"skipped": f"scope {scope} not allowed"}
 
+    if not handled(detail):
+        return _handle_unknown(detail, scope, event.get("account", ""))
+
     resources = extract(detail)
     if not resources:
-        # 지원하지 않는 콘솔 변경. Logs Insights로 모아 보면 다음에 지원할 타입이 보인다.
         log.info(json.dumps({"unsupported": True, "eventSource": detail.get("eventSource"),
                              "eventName": detail.get("eventName"), "scope": scope}))
         return {"skipped": "unsupported"}
@@ -120,30 +133,82 @@ def handler(event, context):
     if not resources:
         return {"skipped": "prefix"}
 
-    user_identity = detail.get("userIdentity") or {}
-    account = detail.get("recipientAccountId") or user_identity.get("accountId") or event.get("account", "")
-    now = int(time.time())
-
-    _get_table().update_item(
-        Key={"group_key": group_key(account, scope, user_identity)},
-        UpdateExpression=(
-            "SET #ls = :now, #fs = if_not_exists(#fs, :now), #acct = :acct, #scope = :scope, "
-            "#ui = if_not_exists(#ui, :ui), #exp = :exp ADD #res :res, #eids :eids"
-        ),
-        ExpressionAttributeNames={
-            "#ls": "last_seen", "#fs": "first_seen", "#acct": "account_id", "#scope": "scope_name",
-            "#ui": "user_identity", "#exp": "expires_at", "#res": "resources", "#eids": "event_ids",
-        },
-        ExpressionAttributeValues={
-            ":now": now,
-            ":acct": account,
-            ":scope": scope,
-            ":ui": json.dumps(user_identity, sort_keys=True),
-            ":exp": now + TTL_SECONDS,
-            # 문자열 집합(SS)이라 같은 리소스가 여러 번 와도 한 번만 남는다.
-            ":res": {json.dumps(r.to_dict(), sort_keys=True) for r in resources},
-            ":eids": {detail.get("eventID") or f"unknown-{now}"},
-        },
-    )
+    _store(detail, scope, resources=resources, fallback_account=event.get("account", ""))
     log.info(json.dumps({"queued": [r.to_dict() for r in resources], "scope": scope}))
     return {"queued": len(resources)}
+
+
+def _handle_unknown(detail: dict, scope: str, fallback_account: str) -> dict:
+    """HANDLERS에 없는 이벤트. 생성 이벤트면 다듬은 원본을 묶음에 넣는다."""
+    meta = {"eventSource": detail.get("eventSource"), "eventName": detail.get("eventName"), "scope": scope}
+    if not _flag_env("WATCH_UNKNOWN_EVENTS", True) or not is_create_event(detail, _csv_env("IGNORED_EVENTS")):
+        # Logs Insights로 모아 보면 무엇을 버리고 있는지 보인다.
+        log.info(json.dumps({"unsupported": True, **meta}))
+        return {"skipped": "unsupported"}
+
+    prefixes = _csv_env("WATCH_NAME_PREFIXES")
+    names = name_candidates(detail)
+    pending = False
+    if prefixes and not matches_prefix(names, prefixes):
+        if names:
+            log.info(json.dumps({"filtered": True, **meta, "names": names}))
+            return {"skipped": "prefix"}
+        pending = True  # 자기 이름이 없다. flusher가 가리키는 대상을 보고 정한다.
+
+    _store(detail, scope, event_entry={"pending": pending, "event": stored_event(detail)},
+           stub_entry={"pending": pending, "event": stub_event(detail)}, fallback_account=fallback_account)
+    log.info(json.dumps({"queued_event": True, **meta, "names": names, "pending": pending}))
+    return {"queued_event": detail.get("eventName"), "pending": pending}
+
+
+def _is_condition_failure(error: Exception) -> bool:
+    return (getattr(error, "response", None) or {}).get("Error", {}).get("Code") == "ConditionalCheckFailedException"
+
+
+def _store(detail: dict, scope: str, resources: Optional[List[Resource]] = None,
+           event_entry: Optional[dict] = None, stub_entry: Optional[dict] = None,
+           fallback_account: str = "") -> None:
+    user_identity = detail.get("userIdentity") or {}
+    account = detail.get("recipientAccountId") or user_identity.get("accountId") or fallback_account
+    now = int(time.time())
+    names = {
+        "#ls": "last_seen", "#fs": "first_seen", "#acct": "account_id", "#scope": "scope_name",
+        "#ui": "user_identity", "#exp": "expires_at", "#eids": "event_ids",
+    }
+    values = {
+        ":now": now,
+        ":acct": account,
+        ":scope": scope,
+        ":ui": json.dumps(user_identity, sort_keys=True),
+        ":exp": now + TTL_SECONDS,
+        ":eids": {detail.get("eventID") or f"unknown-{now}"},
+    }
+    adds = ["#eids :eids"]
+    if resources:
+        # 문자열 집합(SS)이라 같은 리소스가 여러 번 와도 한 번만 남는다.
+        names["#res"] = "resources"
+        values[":res"] = {json.dumps(r.to_dict(), sort_keys=True) for r in resources}
+        adds.append("#res :res")
+    if event_entry:
+        names["#ev"] = "events"
+        values[":ev"] = {json.dumps(event_entry, sort_keys=True, ensure_ascii=False)}
+        adds.append("#ev :ev")
+    key = {"group_key": group_key(account, scope, user_identity)}
+    expression = ("SET #ls = :now, #fs = if_not_exists(#fs, :now), #acct = :acct, #scope = :scope, "
+                  "#ui = if_not_exists(#ui, :ui), #exp = :exp ADD " + ", ".join(adds))
+    table = _get_table()
+    if not event_entry:
+        table.update_item(Key=key, UpdateExpression=expression, ExpressionAttributeNames=names,
+                          ExpressionAttributeValues=values)
+        return
+    try:
+        table.update_item(Key=key, UpdateExpression=expression, ExpressionAttributeNames=names,
+                          ExpressionAttributeValues={**values, ":max": MAX_EVENTS_PER_GROUP},
+                          ConditionExpression="attribute_not_exists(#ev) OR size(#ev) < :max")
+    except Exception as e:
+        if not _is_condition_failure(e) or not stub_entry:
+            raise
+        # 묶음에 이벤트가 너무 많다. 이 이벤트는 ID만 남기고 B가 Event history에서 찾는다.
+        values[":ev"] = {json.dumps(stub_entry, sort_keys=True, ensure_ascii=False)}
+        table.update_item(Key=key, UpdateExpression=expression, ExpressionAttributeNames=names,
+                          ExpressionAttributeValues=values)

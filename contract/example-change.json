@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "change_id": "chg-20261207-051230-3fa9c1",
   "detected_at": "2026-12-07T05:12:30Z",
   "account": "123456789012",
@@ -26,8 +26,25 @@
       "managed": false
     }
   ],
+  "events": [
+    {
+      "eventID": "0d3c1e2f-1111-4c55-9a8b-000000000003",
+      "eventTime": "2026-12-07T05:13:02Z",
+      "eventSource": "logs.amazonaws.com",
+      "eventName": "CreateLogGroup",
+      "awsRegion": "ap-northeast-2",
+      "requestParameters": {
+        "logGroupName": "web-alb-access",
+        "tags": {
+          "Team": "platform"
+        }
+      },
+      "responseElements": null
+    }
+  ],
   "cloudtrail_event_ids": [
     "0d3c1e2f-1111-4c55-9a8b-000000000001",
-    "0d3c1e2f-1111-4c55-9a8b-000000000002"
+    "0d3c1e2f-1111-4c55-9a8b-000000000002",
+    "0d3c1e2f-1111-4c55-9a8b-000000000003"
   ]
 }

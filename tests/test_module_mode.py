@@ -27,7 +27,8 @@ import placement  # noqa: E402
 import publish  # noqa: E402
 import verify  # noqa: E402
 
-EXAMPLE_CHANGE = json.loads((HERE.parent / "contract" / "example-change.json").read_text())
+# 이벤트 추론은 test_generator.py에서 본다. 여기서는 HANDLERS 리소스만 다룬다.
+EXAMPLE_CHANGE = dict(json.loads((HERE.parent / "contract" / "example-change.json").read_text()), events=[])
 STATE_KEY = "test-tf-code/terraform.tfstate"
 VPC_ID = "vpc-0abc1234def567890"
 VPC_ADDRESS = "module.vpc.module.vpc.aws_vpc.this[0]"

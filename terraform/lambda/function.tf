@@ -18,10 +18,12 @@ resource "aws_lambda_function" "collector" {
 
   environment {
     variables = {
-      TABLE_NAME          = var.table_name
-      ALLOWED_SCOPES      = join(",", var.allowed_scopes)
-      EXCLUDED_PRINCIPALS = join(",", var.excluded_principals)
-      WATCH_NAME_PREFIXES = join(",", var.watch_name_prefixes)
+      TABLE_NAME           = var.table_name
+      ALLOWED_SCOPES       = join(",", var.allowed_scopes)
+      EXCLUDED_PRINCIPALS  = join(",", var.excluded_principals)
+      WATCH_NAME_PREFIXES  = join(",", var.watch_name_prefixes)
+      WATCH_UNKNOWN_EVENTS = tostring(var.watch_unknown_events)
+      IGNORED_EVENTS       = join(",", var.ignored_events)
     }
   }
 
@@ -46,6 +48,8 @@ resource "aws_lambda_function" "flusher" {
       GITHUB_REPO             = var.github_repo
       GITHUB_TOKEN_SECRET_ARN = var.github_token_secret_arn
       IDENTITY_MAP            = jsonencode(var.identity_map)
+      # 이름 없는 이벤트(CreateRoute 등)가 prefix 리소스를 가리키는지 볼 때 쓴다
+      WATCH_NAME_PREFIXES = join(",", var.watch_name_prefixes)
     }
   }
 

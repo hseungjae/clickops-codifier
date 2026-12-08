@@ -23,6 +23,8 @@ iam = ["aws_iam_*"]
 ```
 
 - `prefix_var`의 값이 `clickops`면, 이름 `"clickops-test"`는 `"${var.prefix}-test"`로 바뀐다.
+- `module_dirs` 규칙에 없는 타입은 `imported/`로 간다. Claude가 추론한 새 타입(서브넷, 로그 그룹 등)도 같다.
+  넓히려면 규칙을 추가한다. 예: `vpc = ["aws_subnet", "aws_route", "aws_route_table*", "aws_internet_gateway*", "aws_nat_gateway", "aws_eip"]`
 - 대상 루트를 읽기 전용 역할로 `terraform init`·`plan`할 수 있어야 한다.
   provider에 `profile = "default"`가 있으면 워크플로가 그 프로필을 만들어 주지만, 다른 이름의 프로필은 만들어 주지 않는다.
 
