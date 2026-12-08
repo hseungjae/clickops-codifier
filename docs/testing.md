@@ -16,6 +16,6 @@ python3 -m unittest discover -s tests
 
 ## 전체 연결
 
-샌드박스 콘솔에서 보안 그룹을 만들고 인바운드 규칙을 추가한 뒤 15분 안에 PR과 DM이 오는지 확인합니다.
+샌드박스 콘솔에서 보안 그룹을 만들고 인바운드 규칙을 추가한 뒤 5분 안에 PR과 DM이 오는지 확인합니다.
 
 지원하지 않는 콘솔 변경은 collector 로그에 `"unsupported": true`로 남으니 Logs Insights로 모아 보세요.

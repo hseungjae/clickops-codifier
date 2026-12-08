@@ -22,6 +22,10 @@ variable "excluded_principals" {
   type = list(string)
 }
 
+variable "watch_name_prefixes" {
+  type = list(string)
+}
+
 variable "allowed_scopes" {
   type = list(string)
 }

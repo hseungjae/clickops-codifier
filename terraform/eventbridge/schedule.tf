@@ -1,7 +1,7 @@
-# 2분마다 flusher 실행
+# 1분마다 flusher 실행
 resource "aws_cloudwatch_event_rule" "flush" {
   name                = "${var.prefix}-flush"
-  schedule_expression = "rate(2 minutes)"
+  schedule_expression = "rate(1 minute)"
 }
 
 resource "aws_cloudwatch_event_target" "flusher" {

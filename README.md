@@ -5,7 +5,7 @@
 
 ```
 콘솔 변경 → CloudTrail → EventBridge
-  → [A 감지]       사람별로 묶었다가 10분 조용해지면 GitHub로 전달
+  → [A 감지]       사람별로 묶었다가 1분 조용해지면 GitHub로 전달
   → [B 코드 생성]  import + generate-config-out → Claude로 정리 → plan·lint 검증
   → PR (바꾼 사람이 리뷰어) + Slack DM
 ```

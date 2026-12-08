@@ -50,6 +50,12 @@ variable "excluded_principals" {
   default     = []
 }
 
+variable "watch_name_prefixes" {
+  description = "이 prefix로 시작하는 이름의 리소스만 코드로 옮긴다. 비우면 전부. 딸린 리소스는 부모 이름으로 본다"
+  type        = list(string)
+  default     = []
+}
+
 variable "allowed_scopes" {
   description = "처리할 범위. 리전 이름 또는 \"global\"(IAM 등)"
   type        = list(string)
@@ -59,7 +65,7 @@ variable "allowed_scopes" {
 variable "quiet_seconds" {
   description = "이 시간 동안 같은 사람의 새 콘솔 변경이 없으면 묶음을 보낸다"
   type        = number
-  default     = 600
+  default     = 60
 }
 
 variable "create_github_oidc_provider" {

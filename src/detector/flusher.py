@@ -1,4 +1,4 @@
-"""2분마다 실행. 10분 동안 새 이벤트가 없는 묶음을 변경 이벤트로 만들어 GitHub에 보낸다.
+"""1분마다 실행. 1분 동안 새 이벤트가 없는 묶음을 변경 이벤트로 만들어 GitHub에 보낸다.
 
 GitHub의 repository_dispatch를 받으면 B(코드 생성 워크플로)가 돈다.
 """
@@ -131,7 +131,7 @@ def _restore(claimed: dict) -> None:
 
 
 def handler(event, context):
-    quiet = int(os.environ.get("QUIET_SECONDS", "600"))
+    quiet = int(os.environ.get("QUIET_SECONDS", "60"))
     sent = 0
     for item in _due_items(quiet):
         claimed = _claim(item)

@@ -21,6 +21,7 @@ resource "aws_lambda_function" "collector" {
       TABLE_NAME          = var.table_name
       ALLOWED_SCOPES      = join(",", var.allowed_scopes)
       EXCLUDED_PRINCIPALS = join(",", var.excluded_principals)
+      WATCH_NAME_PREFIXES = join(",", var.watch_name_prefixes)
     }
   }
 

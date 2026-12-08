@@ -26,6 +26,13 @@ data "aws_iam_policy_document" "lambda" {
   }
 
   statement {
+    # 보안 그룹 규칙은 이름이 없어서 prefix 비교에 부모 보안 그룹 이름을 쓴다
+    sid       = "SecurityGroupName"
+    actions   = ["ec2:DescribeSecurityGroups"]
+    resources = ["*"]
+  }
+
+  statement {
     sid       = "GitHubToken"
     actions   = ["secretsmanager:GetSecretValue"]
     resources = [var.github_token_secret_arn]

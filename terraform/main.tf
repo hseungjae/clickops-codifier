@@ -30,11 +30,12 @@ module "lambda" {
   state_bucket_kms_key_arn = var.state_bucket_kms_key_arn
   identity_map             = var.identity_map
   excluded_principals      = var.excluded_principals
+  watch_name_prefixes      = var.watch_name_prefixes
   allowed_scopes           = var.allowed_scopes
   quiet_seconds            = var.quiet_seconds
 }
 
-# eventbridge 모듈: 콘솔 변경 → collector, us-east-1 → 메인 리전 전달, 2분마다 flusher
+# eventbridge 모듈: 콘솔 변경 → collector, us-east-1 → 메인 리전 전달, 1분마다 flusher
 module "eventbridge" {
   source = "./eventbridge"
   providers = {

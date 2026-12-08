@@ -5,8 +5,8 @@ flowchart TD
   subgraph A["A · 감지 (AWS)"]
     eb["CloudTrail → EventBridge<br/>콘솔 쓰기 호출만 통과"]
     collector["collector Lambda<br/>리소스로 바꿔 사람별로 묶기"]
-    ddb[("DynamoDB<br/>10분 조용해질 때까지 대기")]
-    flusher["flusher Lambda<br/>2분마다 묶음 전송"]
+    ddb[("DynamoDB<br/>1분 조용해질 때까지 대기")]
+    flusher["flusher Lambda<br/>1분마다 묶음 전송"]
   end
   subgraph B["B · 코드 생성 (GitHub Actions)"]
     gen["import 블록 + generate-config-out"]
@@ -28,8 +28,9 @@ flowchart TD
 1. **EventBridge 규칙**: CloudTrail이 기록한 API 호출 중 `sessionCredentialFromConsole`이 `"true"`인 쓰기 호출만 받는다.
    IAM 같은 글로벌 서비스 이벤트는 us-east-1로만 오므로, 그 리전 규칙이 메인 리전(ap-northeast-2) 기본 버스로 전달한다.
 2. **collector Lambda**: 이벤트를 Terraform 리소스(`mapping.py`)로 바꾸고, `계정#범위#사람` 키로 DynamoDB에 모은다.
+   `watch_name_prefixes`를 정하면 이름이 그 prefix로 시작하는 리소스만 남긴다. 버킷 설정·역할 정책·보안 그룹 규칙처럼 딸린 리소스는 부모(버킷·역할·보안 그룹) 이름으로 판단하고, 걸러진 건 `"filtered": true` 로그로 남는다.
    지원하지 않는 이벤트는 로그에 `"unsupported": true`로 남긴다.
-3. **flusher Lambda** (2분마다): 10분 동안 새 변경이 없는 묶음을 꺼내, 이미 코드로 관리 중인 리소스를 표시하고(`state_index.py`),
+3. **flusher Lambda** (1분마다): 1분 동안 새 변경이 없는 묶음을 꺼내, 이미 코드로 관리 중인 리소스를 표시하고(`state_index.py`),
    [계약](../contract/change-event.schema.json) 형식의 JSON으로 만들어 인프라 레포에 `repository_dispatch`를 보낸다.
    전송에 실패하면 묶음을 되돌려 놓고 다음 주기에 다시 보낸다.
 

@@ -125,6 +125,16 @@ class CollectorTest(unittest.TestCase):
         self.assertEqual(sorted(r["import_id"] for r in resources),
                          ["sgr-0123456789abcdef0", "sgr-0fedcba9876543210"])
 
+    def test_prefix_filter(self):
+        table = mock.Mock()
+        env = {"ALLOWED_SCOPES": "ap-northeast-2,global", "WATCH_NAME_PREFIXES": "clickops-"}
+        with mock.patch.object(collector, "_table", table), mock.patch.dict(os.environ, env):
+            self.assertEqual(collector.handler({"detail": IAM_ROLE}, None), {"skipped": "prefix"})
+            with mock.patch.object(collector, "_security_group_name", return_value="clickops-web"):
+                self.assertEqual(collector.handler({"detail": SG_INGRESS}, None), {"queued": 2})
+            with mock.patch.object(collector, "_security_group_name", return_value="other"):
+                self.assertEqual(collector.handler({"detail": SG_INGRESS}, None), {"skipped": "prefix"})
+
     def test_handler_skips_disallowed_scope(self):
         with mock.patch.dict(os.environ, {"ALLOWED_SCOPES": "ap-northeast-2"}):
             self.assertIn("skipped", collector.handler({"detail": IAM_ROLE}, None))
