@@ -11,7 +11,7 @@ log = logging.getLogger(__name__)
 
 Key = Tuple[str, str]  # (tf_type, import_id)
 
-CACHE_SECONDS = 600
+CACHE_SECONDS = 60  # flusher 주기(1분)에 맞춤
 _cache_at: float = 0.0
 _cache_keys: Set[Key] = set()
 
