@@ -6,8 +6,10 @@
 python3 -m unittest discover -s tests
 ```
 
-`tests/test_detector.py`는 감지기, `tests/test_generator.py`는 코드 생성기를 봅니다.
+`tests/test_detector.py`는 감지기, `tests/test_generator.py`는 코드 생성기(`imported/` 모드),
+`tests/test_module_mode.py`는 모듈 모드를 봅니다.
 코드 생성기 테스트는 terraform을 가짜로 바꿔 끼워서 생성 → 정리 → 검증 → 재시도 → 합치기 흐름만 확인합니다.
+설정 파일(TOML)을 읽는 테스트 하나는 Python 3.11 이상에서만 돌고, 그 아래에서는 건너뜁니다.
 
 ## 워크플로만 따로 (A 없이)
 

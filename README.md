@@ -32,6 +32,7 @@
 - [설치](docs/setup.md): 감지기 배포, 코드 생성기 설치, 레포 변수·시크릿
 - [1일차](docs/day1.md): 무엇을 지원할지 데이터로 정하기
 - [테스트](docs/testing.md): 로컬 테스트부터 전체 연결 확인까지
+- [모듈 모드](docs/module-mode.md): `.console-to-code.toml`이 있으면 `imported/` 대신 기존 루트에 그 레포의 폴더 형식대로 넣는다
 
 ## 테스트
 

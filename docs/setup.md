@@ -62,3 +62,20 @@ state 버킷이 다른 계정에 있으면, 그 버킷 정책에서 `console-to-
 | 변수 | `CONSOLE_TO_CODE_LLM` | `off`로 두면 LLM 정리를 끈다 |
 
 생성된 코드는 인프라 레포의 `imported/<계정>/<리전 또는 global>/`에 쌓입니다. 계정·범위마다 state가 하나씩 생깁니다.
+
+### 기존 루트에 모듈로 넣기 (선택)
+
+`imported/` 대신 기존 루트에 그 레포의 폴더 형식대로 넣으려면 인프라 레포 맨 위에 `.console-to-code.toml`을 둡니다.
+형식과 동작은 [모듈 모드](module-mode.md)에 있습니다. test-tf-code라면 이렇게 씁니다.
+
+```toml
+[[roots]]
+path       = "."
+state_key  = "test-tf-code/terraform.tfstate"
+scopes     = ["ap-northeast-2", "global"]
+prefix_var = "prefix"
+```
+
+- 그 루트의 state가 `TF_STATE_BUCKET` 안에 있어야 합니다.
+- 읽기 전용 역할로 그 루트를 `terraform init`·`plan`할 수 있어야 합니다. provider에 `profile = "default"`가 있어도
+  워크플로가 기본 프로필을 만들어 줍니다. 다른 프로필 이름이나 AWS 밖 provider(helm 등)를 쓰는 루트는 `imported/`로 갑니다.

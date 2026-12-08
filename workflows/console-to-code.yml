@@ -16,10 +16,10 @@ permissions:
   contents: read
   id-token: write # AWS OIDC
 
-concurrency:
-  # 같은 계정·범위의 루트 모듈은 한 번에 하나씩 처리한다.
-  group: console-to-code-${{ github.event.client_payload.change.account || 'manual' }}-${{ github.event.client_payload.change.region || 'manual' }}
-  cancel-in-progress: false
+# 동시 실행 그룹(concurrency)은 두지 않는다.
+# - 실행마다 main에서 자기 브랜치를 따로 만들어서, 동시에 돌아도 서로의 파일을 건드리지 않는다.
+# - GitHub 동시 실행 그룹은 대기 중인 실행을 하나만 남기고 나머지를 취소해서, 변경이 연달아 오면 이벤트를 잃는다.
+# 같은 루트에 봇 PR이 여럿 열려 main.tf 등에서 충돌하면, PR 설명의 변경 이벤트 JSON으로 workflow_dispatch를 다시 돌린다.
 
 jobs:
   codify:
@@ -66,6 +66,23 @@ jobs:
         with:
           terraform_version: ${{ vars.TERRAFORM_VERSION || '~1.11' }}
           terraform_wrapper: false
+
+      - name: Terraform·AWS 기본 설정
+        run: |
+          # 기존 루트의 provider에 profile = "default"가 박혀 있어도 위에서 받은 자격 증명을 쓰게 한다.
+          # credential_process가 환경 변수의 자격 증명을 그대로 돌려준다 (디스크에 비밀값을 쓰지 않는다).
+          # credential_source = Environment는 role_arn 없이는 Go SDK(Terraform provider)가 거부한다.
+          cat > "$RUNNER_TEMP/aws-env-credentials.sh" <<'EOF'
+          #!/bin/sh
+          exec jq -n '{Version: 1, AccessKeyId: env.AWS_ACCESS_KEY_ID, SecretAccessKey: env.AWS_SECRET_ACCESS_KEY}
+            + (if (env.AWS_SESSION_TOKEN // "") != "" then {SessionToken: env.AWS_SESSION_TOKEN} else {} end)'
+          EOF
+          chmod +x "$RUNNER_TEMP/aws-env-credentials.sh"
+          mkdir -p ~/.aws
+          printf '[default]\ncredential_process = %s\n' "$RUNNER_TEMP/aws-env-credentials.sh" > ~/.aws/config
+          # 임시 루트와 대상 루트에서 init을 여러 번 하므로 provider는 한 번만 받는다.
+          mkdir -p "$RUNNER_TEMP/terraform-plugin-cache"
+          echo "TF_PLUGIN_CACHE_DIR=$RUNNER_TEMP/terraform-plugin-cache" >> "$GITHUB_ENV"
 
       - uses: actions/setup-python@v5
         with:

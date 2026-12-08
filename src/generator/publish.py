@@ -64,6 +64,18 @@ def pr_body(change: dict, result: dict) -> str:
         f"- 계정 / 범위: `{change['account']}` / `{change['region']}`",
         f"- 감지 시각: {change['detected_at']}",
         f"- CloudTrail 이벤트: {', '.join(f'`{e}`' for e in change['cloudtrail_event_ids'])}",
+    ]
+    if result.get("mode") == "module":
+        lines.append(f"- 넣은 곳: 기존 루트 `{result.get('root')}`의 `module \"{result.get('module')}\"`")
+    elif result.get("root"):
+        lines.append(f"- 넣은 곳: 별도 루트 `{result['root']}`")
+    if result.get("fallback_reason"):
+        lines += ["", f"> 기존 루트에 모듈로 넣지 못해 별도 루트에 만들었습니다: {result['fallback_reason']}"]
+        details = [d for d in result.get("fallback_details") or [] if d]
+        if details:
+            lines += ["", "<details><summary>모듈 모드에서 남은 문제</summary>", "", "```"]
+            lines += [d for d in details[:10]] + ["```", "</details>"]
+    lines += [
         "",
         "### 가져오는 리소스",
         "",
@@ -71,6 +83,14 @@ def pr_body(change: dict, result: dict) -> str:
         "|---|---|",
     ]
     lines += [f"| `{r['address']}` | `{r['import_id']}` |" for r in result.get("resources", [])]
+
+    if result.get("changed_files"):
+        lines += ["", "### 바뀐 파일", ""] + [f"- `{f}`" for f in result["changed_files"]]
+    if result.get("references"):
+        lines += ["", "### 하드코딩 대신 넘겨받는 값", "", "| 콘솔에서 쓴 값 | 코드 |", "|---|---|"]
+        for r in result["references"]:
+            code = f"`var.{r['variable']}` ← `{r['expression']}`" if r.get("variable") else f"`{r['expression']}`"
+            lines.append(f"| `{r['literal']}` | {code} |")
 
     plan = result.get("plan_summary")
     lines += ["", "### plan 결과", ""]
@@ -80,6 +100,9 @@ def pr_body(change: dict, result: dict) -> str:
                      f"{plan['change']} to change, {plan['destroy']} to destroy`")
     else:
         lines.append("⚠️ plan을 끝까지 실행하지 못했습니다.")
+    if result.get("drift"):
+        lines += ["", "이 PR과 상관없이 루트에 원래 있던 변경(드리프트)입니다. plan에 함께 보입니다:", ""]
+        lines += [f"- `{d}`" for d in result["drift"]]
 
     if result.get("notes"):
         lines += ["", "### 자동 정리 내용", ""] + [f"- {n}" for n in result["notes"]]
@@ -102,14 +125,27 @@ def pr_body(change: dict, result: dict) -> str:
     ]
     if run_url():
         lines.append(f"[워크플로 로그]({run_url()})")
+    lines += [
+        "",
+        "<details><summary>변경 이벤트 JSON (충돌 등으로 다시 만들 때 workflow_dispatch에 넣으세요)</summary>",
+        "",
+        "```json",
+        json.dumps(change, ensure_ascii=False),
+        "```",
+        "</details>",
+    ]
     return "\n".join(lines)
 
 
 def open_pr(change: dict, result: dict, repo_root: Path) -> str:
     branch = f"console-to-code/{change['change_id']}"
-    root = result["root"]
     run(["git", "checkout", "-b", branch], repo_root)
-    run(["git", "add", "--", root, f":(exclude){root}/.terraform", f":(exclude){root}/tfplan"], repo_root)
+    if result.get("changed_files"):
+        # 모듈 모드: 기존 루트에서 봇이 쓴 파일만 올린다 (init이 바꾼 lock 파일 등은 제외).
+        run(["git", "add", "--", *result["changed_files"]], repo_root)
+    else:
+        root = result["root"]
+        run(["git", "add", "--", root, f":(exclude){root}/.terraform", f":(exclude){root}/tfplan"], repo_root)
     run(["git", "-c", f"user.name={BOT_NAME}", "-c", f"user.email={BOT_EMAIL}", "commit", "-m",
          f"console-to-code: 콘솔에서 만든 리소스 가져오기 ({change['change_id']})"], repo_root)
     run(["git", "push", "origin", branch], repo_root)
