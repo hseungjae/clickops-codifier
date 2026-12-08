@@ -10,13 +10,11 @@
   → PR (바꾼 사람이 리뷰어) + Slack DM
 ```
 
-자세한 흐름은 [설계와 흐름](docs/architecture.md)에 있습니다.
-
 ## 폴더
 
 | 경로 | 담당 | 내용 |
 |---|---|---|
-| `docs/` | 둘 다 | 설계, 설치, 1일차, 테스트 문서 |
+| `docs/` | 둘 다 | 설치, 모듈 모드 |
 | `contract/` | 둘 다 | A → B 변경 이벤트 형식 (JSON Schema + 예시). 바꾸면 `schema_version`을 올린다 |
 | `src/detector/` | A | 감지 Lambda 코드. `mapping.py`에 이벤트 → 리소스 매핑을 추가해 나간다 |
 | `src/generator/` | B | 코드 생성기 (생성, Claude 정리, 검증, PR·Slack) |
@@ -28,11 +26,8 @@
 
 ## 문서
 
-- [설계와 흐름](docs/architecture.md): 단계별 동작, 결과 상태, 1단계 범위, 알아둘 점
-- [설치](docs/setup.md): 감지기 배포, 코드 생성기 설치, 레포 변수·시크릿
-- [1일차](docs/day1.md): 무엇을 지원할지 데이터로 정하기
-- [테스트](docs/testing.md): 로컬 테스트부터 전체 연결 확인까지
-- [모듈 모드](docs/module-mode.md): `.console-to-code.toml`이 있으면 `imported/` 대신 기존 루트에 그 레포의 폴더 형식대로 넣는다
+- [설치](docs/setup.md): 감지기 배포, 코드 생성기 설치, 레포 변수·시크릿, 동작 확인
+- [모듈 모드](docs/module-mode.md): `.console-to-code.toml`로 기존 루트에 그 레포의 폴더 형식대로 넣기
 
 ## 테스트
 
