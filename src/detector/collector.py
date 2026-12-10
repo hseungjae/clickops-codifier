@@ -58,18 +58,30 @@ def is_console_change(detail: dict) -> bool:
 
 _SG_ID = re.compile(r"sg-[0-9a-f]+")
 _sg_names: dict = {}
+_ec2 = None
+
+
+def _get_ec2():
+    global _ec2
+    if _ec2 is None:
+        import boto3  # type: ignore
+        _ec2 = boto3.client("ec2")
+    return _ec2
 
 
 def _security_group_name(group_id: str) -> Optional[str]:
-    """규칙은 이름이 없어서 대상 보안 그룹 이름을 EC2에서 찾는다. 못 찾으면 None."""
+    """규칙은 이름이 없어서 대상 보안 그룹 이름을 EC2에서 찾는다. 그룹이 없으면 None.
+
+    조회가 실패하면(권한·한도·방금 만든 그룹이 아직 안 보임) 예외를 그대로 올린다. 여기서 None을 돌려주면
+    prefix에 안 맞는 규칙으로 보고 조용히 버리게 된다. 실패하면 Lambda가 다시 시도하고, 그래도 안 되면 실패 큐로 간다.
+    """
     if group_id not in _sg_names:
         try:
-            import boto3  # type: ignore
-            groups = boto3.client("ec2").describe_security_groups(GroupIds=[group_id])["SecurityGroups"]
-            _sg_names[group_id] = groups[0].get("GroupName") if groups else None
+            groups = _get_ec2().describe_security_groups(GroupIds=[group_id])["SecurityGroups"]
         except Exception:
-            log.warning("보안 그룹 이름 조회 실패: %s", group_id, exc_info=True)
-            return None
+            log.warning("보안 그룹 이름 조회 실패: %s", group_id)
+            raise
+        _sg_names[group_id] = groups[0].get("GroupName") if groups else None
     return _sg_names[group_id]
 
 

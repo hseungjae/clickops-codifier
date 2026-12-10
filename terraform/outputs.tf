@@ -19,3 +19,13 @@ output "log_groups" {
 output "cloudtrail_bucket" {
   value = one(module.cloudtrail[*].bucket_name)
 }
+
+output "alerts_topic_arn" {
+  description = "알람이 가는 SNS 토픽. Slack 등 다른 구독을 붙일 수 있다"
+  value       = module.monitoring.alerts_topic_arn
+}
+
+output "collector_failures_queue" {
+  description = "collector가 처리하지 못한 콘솔 이벤트가 남는 SQS 큐"
+  value       = module.lambda.collector_failures_queue
+}

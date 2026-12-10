@@ -78,14 +78,20 @@ A와 B는 변경 이벤트 JSON 하나로만 이어진다. 형식은 [`contract/
 | `first_seen`, `last_seen` | 처음과 마지막 이벤트 시각 |
 | `user_identity`, `account_id`, `scope_name` | 보낼 때 쓰는 값 |
 | `expires_at` | TTL 7일. 보내지 못한 묶음도 결국 지워진다 |
+| `attempts`, `retry_at` | 보내다 실패한 묶음만 있다. 실패 횟수와 다시 꺼낼 시각 |
 
 ### 보내기 (`flusher.py`, `state_index.py`)
 
-1. 1분마다 돈다. `last_seen`이 1분(`QUIET_SECONDS`) 넘게 지난 묶음을 조건부 삭제로 꺼낸다.
+1. 1분마다 돈다. `last_seen`이 1분(`QUIET_SECONDS`) 넘게 지났고 `retry_at`이 지난 묶음을 조건부 삭제로 꺼낸다.
    그사이 새 이벤트가 들어왔으면 꺼내지 않고 다음 주기로 미룬다.
-2. state 버킷의 모든 `.tfstate`를 읽는다(60초 캐시). 두 가지를 만든다.
+   남은 실행 시간이 40초보다 적으면 새 묶음을 꺼내지 않는다. 꺼낸 뒤 시간 초과로 죽으면 묶음을 잃기 때문이다.
+2. state 버킷의 모든 `.tfstate`로 두 가지 색인을 만든다.
    - `(타입, ID 또는 ARN)` 색인: `HANDLERS` 리소스가 이미 관리 중이면 `managed: true`를 붙인다.
    - 이름 색인: 이름(`name`, `bucket`, `*_name`)이나 `Name` 태그가 prefix로 시작하는 리소스의 ID·ARN·이름.
+
+   state는 필요할 때만 읽는다. `HANDLERS` 리소스가 있는 묶음이거나, 같은 묶음 안에서 부모를 찾지 못한 `pending` 이벤트가 남은 묶음일 때다.
+   읽을 때마다 버킷 목록은 새로 받지만, ETag·수정 시각·크기가 그대로인 파일은 다시 받지 않고 이전 색인을 쓴다.
+   한 번 만든 색인은 60초 동안 다시 만들지 않는다.
 3. `pending` 이벤트는 아래 중 하나면 남기고, 아니면 버리고 `filtered` 로그를 남긴다. 남는 이벤트가 생기면 다시 본다.
    - 요청이 가리키는 값이 같은 묶음에서 남은 이벤트·리소스가 만든 값이다. 예: `CreateRouteTable` 다음의 `CreateRoute`
    - 요청이 가리키는 값이 이름 색인에 있다. 예: 코드에 있는 라우팅 테이블 `clickops-vpc-public`에 경로 추가
@@ -93,9 +99,35 @@ A와 B는 변경 이벤트 JSON 하나로만 이어진다. 형식은 [`contract/
    - "만든 값"은 응답의 ID·ARN 중 요청에 없던 것이다. 응답에 다시 나온 부모 VPC ID나 계정 ID로는 잇지 않는다.
 4. 보낼 리소스·이벤트가 없으면(이미 관리 중인 리소스뿐) 보내지 않는다.
 5. 원본은 시간순으로 20개, 32KB까지만 싣고 나머지는 ID만 보낸다(`truncated`).
-   GitHub `repository_dispatch` 페이로드는 64KB 미만이어야 해서, 그래도 60KB가 넘으면 큰 이벤트부터 ID만 남긴다.
+   GitHub `repository_dispatch` 페이로드는 65,535자 이하여야 해서, 보내는 본문(UTF-8)이 60KB가 넘으면 큰 이벤트부터 ID만 남긴다.
+   크기는 실제로 보내는 바이트로 잰다.
 6. 사람을 `identity_map`으로 GitHub·Slack ID에 연결하고 인프라 레포에 `repository_dispatch`(`console-change`)를 보낸다.
-   실패하면 묶음을 되돌려 놓고 다음 주기에 다시 보낸다.
+
+### 실패했을 때
+
+묶음을 꺼낸 뒤 어디서 실패하든(tfstate 읽기, 변환, 보내기) 묶음을 잃지 않는다.
+
+| 경우 | 하는 일 | 로그 |
+|---|---|---|
+| 처음 실패하거나 다시 실패 | 묶음을 되돌리고 1·2·4·…분(최대 1시간) 뒤에 다시 꺼낸다. 401·403이면 토큰을 다시 읽는다 | `flush_failed` (WARNING, `retry_at`) |
+| 10번째 실패, 또는 다시 보내도 소용없는 실패 (HTTP 400·413·422, 이벤트를 모두 ID만 남겨도 한도 초과) | 포기한다. 묶음은 지워진다 | `flush_failed` (ERROR, `gave_up`, `change`) |
+| 묶음을 되돌리는 것마저 실패 | 실행을 실패로 끝낸다 | `flush_failed` (ERROR, `lost`, `change`) |
+
+`change`는 변경 이벤트 JSON 그대로다. 인프라 레포 워크플로를 수동 실행할 때 `change_json`에 넣으면 다시 돌릴 수 있다.
+크기 때문에 포기한 변경은 워크플로 입력 한도(65,535자)를 넘으므로, `resources`·`events`·`cloudtrail_event_ids`를 여러 변경으로 나눠 넣는다.
+나눈 변경은 `change_id` 끝의 해시를 서로 다르게 바꾼다(브랜치 이름이 된다).
+변경 이벤트를 만들기 전에 실패했으면 대신 계정·범위·리소스·CloudTrail 이벤트 ID를 남긴다.
+
+collector가 비동기 재시도(2회)까지 실패한 이벤트는 SQS 큐 `console-to-code-collector-failures`에 14일 동안 남는다.
+보안 그룹 규칙의 부모 그룹 이름을 EC2에서 읽지 못한 경우도 여기로 온다(예전에는 prefix에 안 맞는 것으로 보고 버렸다).
+
+아래 경우에 알람이 SNS 토픽 `console-to-code-alerts`로 간다. `alert_email`을 정하면 메일로 받는다.
+
+| 알람 | 언제 |
+|---|---|
+| `console-to-code-flush-failed` | flusher 로그에 `flush_failed`가 남음 (재시도 예정 포함). 토큰 만료·레포 권한·GitHub 장애 |
+| `console-to-code-flusher-errors` | flusher 실행 자체가 실패함 |
+| `console-to-code-collector-failures` | collector 실패 큐에 이벤트가 새로 들어옴 |
 
 ## 변경 이벤트 (v2)
 
@@ -185,14 +217,17 @@ A와 B는 변경 이벤트 JSON 하나로만 이어진다. 형식은 [`contract/
 
 | 누가 | 무엇으로 | 할 수 있는 것 |
 |---|---|---|
-| collector·flusher | Lambda 실행 역할 `console-to-code-lambda` | 묶음 테이블 읽기·쓰기, `ec2:DescribeSecurityGroups`, 토큰 시크릿 읽기, state 버킷 읽기 |
+| collector | Lambda 실행 역할 `console-to-code-collector` | 묶음 테이블에 쓰기(`UpdateItem`), `ec2:DescribeSecurityGroups`, 실패 큐에 쓰기 |
+| flusher | Lambda 실행 역할 `console-to-code-lambda` | 묶음 테이블 읽기·꺼내기·되돌리기, 토큰 시크릿 읽기, state 버킷 읽기 |
 | flusher | fine-grained 토큰 (Secrets Manager) | 인프라 레포에 `repository_dispatch` |
 | 워크플로 | GitHub App 토큰 | 브랜치 푸시, PR 생성. 기본 토큰과 달리 이 PR에서는 다른 워크플로도 돈다 |
 | 워크플로 | OIDC → `console-to-code-readonly` (`ReadOnlyAccess`) | `terraform init`·`plan`, state 읽기, Event history 조회. 인프라 레포 기본 브랜치에서만 쓸 수 있다 |
 | `cleanup.py` | `ANTHROPIC_API_KEY` | Claude API 호출. 없으면 `HANDLERS` 밖의 리소스는 전부 "직접 옮겨야 함"이 된다 |
 | `publish.py` | `SLACK_BOT_TOKEN` | DM, 기록 채널 |
 
-어느 자격 증명도 AWS에 쓰기 권한이 없다. 리소스를 바꾸는 건 머지 후 apply뿐이다.
+두 Lambda 역할이 쓸 수 있는 것은 봇 자신의 묶음 테이블과 실패 큐뿐이다. 인프라 리소스에 쓰기 권한이 있는 자격 증명은 없다.
+리소스를 바꾸는 건 머지 후 apply뿐이다.
+콘솔 사용자의 이벤트를 받는 collector는 토큰 시크릿과 state 버킷을 읽지 못한다.
 
 ## 밖으로 나가는 데이터
 

@@ -26,6 +26,7 @@ terraform apply
 | `ignored_events` | 무시할 생성 이벤트. `"CreateDefaultVpc"`나 `"ec2:CreateDefaultVpc"` 형식, `*` 가능. 콘솔이 화면용으로 부르는 생성 호출이 보이면 넣는다 |
 | `identity_map` | 사람 이름 → GitHub·Slack ID. 키는 IAM 사용자 이름, SSO면 이메일. 없으면 리뷰어는 `CONSOLE_TO_CODE_REVIEWERS`로 가고 DM은 안 간다 |
 | `create_cloudtrail`, `create_github_oidc_provider` | 계정에 CloudTrail 트레일이나 GitHub OIDC 공급자가 없으면 `true` |
+| `alert_email` | 알람(콘솔 변경이 PR로 이어지지 못함)을 받을 이메일. apply 후 받은 메일에서 구독을 확인해야 한다 |
 
 apply가 끝나면 GitHub 토큰을 시크릿에 넣는다. flusher가 이 토큰으로 인프라 레포에 `repository_dispatch`를 보낸다.
 인프라 레포 하나에 Contents 읽기·쓰기 권한만 준 fine-grained 토큰이면 된다.
@@ -37,7 +38,8 @@ aws secretsmanager put-secret-value \
   --secret-string "$GITHUB_TOKEN" && unset GITHUB_TOKEN
 ```
 
-토큰이 만료되면 감지는 되지만 PR이 조용히 안 나온다. 만료 전에 새 토큰을 같은 시크릿에 넣는다.
+토큰이 만료되면 감지는 되지만 PR이 안 나오고 `console-to-code-flush-failed` 알람이 울린다.
+만료 전에 새 토큰을 같은 시크릿에 넣는다. 묶음은 1·2·4·…분 간격으로 약 4시간 동안 다시 보내고, 그동안 새 토큰을 넣으면 그대로 이어진다.
 
 state 버킷이 다른 계정에 있으면, 그 버킷 정책에서 `console-to-code-lambda` 역할의 읽기를 허용한다.
 모듈 구성은 [terraform/README.md](../terraform/README.md)에 있다.
@@ -97,7 +99,8 @@ PR이 안 오면 이 순서로 확인한다.
 | 어디 | 무엇을 보나 |
 |---|---|
 | `/aws/lambda/console-to-code-collector` 로그 | `queued`(HANDLERS 리소스)나 `queued_event`(원본 이벤트)면 감지 성공. `pending: true`는 이름이 없어 flusher가 정한다. `filtered`는 prefix에 안 맞음, `unsupported`는 생성 이벤트가 아니거나 `ignored_events`에 걸림 |
-| `/aws/lambda/console-to-code-flusher` 로그 | `dispatched`면 GitHub로 보낸 것. `filtered`는 이름 없는 이벤트가 prefix 리소스와 이어지지 않아 버린 것, `skipped`는 이미 관리 중인 리소스뿐인 묶음 |
+| `/aws/lambda/console-to-code-flusher` 로그 | `dispatched`면 GitHub로 보낸 것. `filtered`는 이름 없는 이벤트가 prefix 리소스와 이어지지 않아 버린 것, `skipped`는 이미 관리 중인 리소스뿐인 묶음. `flush_failed`는 보내지 못한 것. WARNING이면 다시 보내는 중(`retry_at`), ERROR면 포기한 것으로 로그의 `change`를 워크플로 `change_json`에 넣어 다시 돌린다 ([실패했을 때](architecture.md#실패했을-때)) |
+| `console-to-code-collector-failures` 큐 | collector가 처리하지 못한 콘솔 이벤트. 확인한 메시지는 지운다 |
 | 인프라 레포 Actions | 실행 기록과 실패한 단계 |
 
 ## 결과

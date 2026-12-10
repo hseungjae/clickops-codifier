@@ -1,11 +1,16 @@
 """감지기(A) 테스트. AWS 없이 돈다:  python3 -m unittest discover -s tests"""
 from __future__ import annotations
 
+import email.message
+import io
 import json
 import os
+import random
 import re
 import sys
+import time
 import unittest
+import urllib.error
 from decimal import Decimal
 from pathlib import Path
 from unittest import mock
@@ -458,6 +463,417 @@ class StateNamesTest(unittest.TestCase):
         named = state_index.index_names(state)
         refs = state_index.prefixed_refs(["clickops-"], named)
         self.assertEqual(refs, {"rtb-1", "arn:aws:ec2:x:1:route-table/rtb-1", "clickops-vpc-public", "clickops-fn"})
+
+
+def tfstate(tf_type, resource_id, **attrs):
+    return json.dumps({"resources": [{"mode": "managed", "type": tf_type, "name": "x",
+                                      "instances": [{"attributes": dict(id=resource_id, **attrs)}]}]}).encode()
+
+
+class FakeS3:
+    """list_objects_v2 페이지와 get_object만 흉내 낸다. 받은 키를 gets에 남긴다."""
+
+    def __init__(self, objects, page_size=1000):
+        self.objects = dict(objects)  # 키 → (ETag, 본문)
+        self.page_size = page_size
+        self.gets, self.lists = [], 0
+
+    def get_paginator(self, name):
+        assert name == "list_objects_v2"
+        return self
+
+    def paginate(self, Bucket):
+        self.lists += 1
+        keys = sorted(self.objects)
+        for i in range(0, max(len(keys), 1), self.page_size):
+            page = [{"Key": k, "ETag": self.objects[k][0], "LastModified": "2026-12-10T00:00:00Z",
+                     "Size": len(self.objects[k][1])} for k in keys[i:i + self.page_size]]
+            yield {"Contents": page} if page else {}
+
+    def get_object(self, Bucket, Key):
+        self.gets.append(Key)
+        etag, body = self.objects[Key]
+        return {"Body": io.BytesIO(body), "ETag": etag}
+
+
+class StateLoadTest(unittest.TestCase):
+    def setUp(self):
+        self.s3 = FakeS3({
+            "net/terraform.tfstate": ('"e1"', tfstate("aws_security_group", "sg-1")),
+            "iam/terraform.tfstate": ('"e2"', tfstate("aws_iam_role", "clickops-role", name="clickops-role")),
+            "net/.terraform.lock.hcl": ('"e3"', b"not state"),
+        }, page_size=2)
+        patches = [mock.patch.object(state_index, "_client", return_value=self.s3),
+                   mock.patch.object(state_index, "_files", {}),
+                   mock.patch.object(state_index, "_cache", (set(), [])),
+                   mock.patch.object(state_index, "_cache_at", 0.0),
+                   mock.patch.dict(os.environ, {"STATE_BUCKET": "states"})]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+
+    def reload(self):
+        state_index._cache_at = 0.0  # 60초 캐시를 건너뛰고 다음 주기처럼 다시 읽는다
+        return state_index.managed_keys()
+
+    def test_first_load_reads_every_state_file(self):
+        keys = state_index.managed_keys()
+        self.assertEqual(keys, {("aws_security_group", "sg-1"), ("aws_iam_role", "clickops-role")})
+        self.assertEqual(sorted(self.s3.gets), ["iam/terraform.tfstate", "net/terraform.tfstate"])
+        self.assertEqual(state_index.prefixed_refs(["clickops-"]), {"clickops-role"})
+
+    def test_cache_window_skips_listing(self):
+        state_index.managed_keys()
+        state_index.managed_keys()
+        self.assertEqual(self.s3.lists, 1)
+
+    def test_unchanged_files_are_not_downloaded_again(self):
+        first = state_index.managed_keys()
+        self.assertEqual(self.reload(), first)
+        self.assertEqual(self.s3.lists, 2)
+        self.assertEqual(len(self.s3.gets), 2)
+
+    def test_changed_file_is_downloaded_again(self):
+        state_index.managed_keys()
+        self.s3.objects["net/terraform.tfstate"] = ('"e1-new"', tfstate("aws_security_group", "sg-2"))
+        keys = self.reload()
+        self.assertIn(("aws_security_group", "sg-2"), keys)
+        self.assertNotIn(("aws_security_group", "sg-1"), keys)
+        self.assertEqual(self.s3.gets[2:], ["net/terraform.tfstate"])
+
+    def test_deleted_file_drops_out(self):
+        state_index.managed_keys()
+        del self.s3.objects["net/terraform.tfstate"]
+        self.assertEqual(self.reload(), {("aws_iam_role", "clickops-role")})
+        self.assertEqual(len(self.s3.gets), 2)
+        self.assertNotIn("net/terraform.tfstate", state_index._files)
+
+    def test_broken_file_is_logged_on_every_load(self):
+        self.s3.objects["bad/terraform.tfstate"] = ('"e4"', b"{not json")
+        for load in (state_index.managed_keys, self.reload):
+            with self.assertLogs("state_index", "WARNING") as logs:
+                load()
+            self.assertIn("bad/terraform.tfstate", logs.output[0])
+        self.assertEqual(self.s3.gets.count("bad/terraform.tfstate"), 1)
+
+    def test_file_changed_between_list_and_get_is_fetched_again(self):
+        # 목록에는 X인데 GET 직전에 Y가 올라왔다가, 그 뒤 Y 버전을 지워 X로 되돌린 경우.
+        key = "net/terraform.tfstate"
+        x = self.s3.objects[key]
+        y = ('"e1-y"', tfstate("aws_security_group", "sg-y"))
+        real_get = self.s3.get_object
+
+        def get_newer_version(Bucket, Key):
+            if Key == key and self.s3.gets.count(key) == 0:
+                self.s3.objects[key] = y
+                try:
+                    return real_get(Bucket, Key)
+                finally:
+                    self.s3.objects[key] = x  # Y 버전 삭제 → X가 다시 최신
+            return real_get(Bucket, Key)
+
+        with mock.patch.object(self.s3, "get_object", side_effect=get_newer_version):
+            self.assertIn(("aws_security_group", "sg-y"), state_index.managed_keys())  # 이번에는 받은 Y를 쓴다
+            keys = self.reload()
+        self.assertIn(("aws_security_group", "sg-1"), keys)
+        self.assertNotIn(("aws_security_group", "sg-y"), keys)
+        self.assertEqual(self.s3.gets.count(key), 2)
+
+    def test_no_bucket_reads_nothing(self):
+        with mock.patch.dict(os.environ, {"STATE_BUCKET": ""}):
+            self.assertEqual(state_index.managed_keys(), set())
+        self.assertEqual(self.s3.lists, 0)
+
+
+class FlusherLazyStateTest(unittest.TestCase):
+    def run_handler(self, item):
+        table = mock.Mock()
+        table.delete_item.return_value = {"Attributes": item}
+        sent = []
+        with mock.patch.object(flusher, "_due_items", return_value=[item]), \
+                mock.patch.object(flusher, "_get_table", return_value=table), \
+                mock.patch.object(flusher, "dispatch", side_effect=sent.append), \
+                mock.patch.object(state_index, "managed_keys", return_value=set()) as managed, \
+                mock.patch.object(state_index, "prefixed_refs", return_value=set()) as named, \
+                mock.patch.dict(os.environ, {"WATCH_NAME_PREFIXES": "clickops-"}):
+            out = flusher.handler({}, None)
+        return out, sent, managed, named
+
+    def test_events_without_pending_need_no_state(self):
+        out, sent, managed, named = self.run_handler(group_with_events((REAL["CreateSubnet"], False)))
+        self.assertEqual(out, {"dispatched": 1})
+        managed.assert_not_called()
+        named.assert_not_called()
+
+    def test_pending_linked_in_group_needs_no_state(self):
+        item = group_with_events((REAL["CreateRouteTable"], False), (REAL["CreateRoute"], True))
+        out, sent, managed, named = self.run_handler(item)
+        self.assertEqual({e["eventName"] for e in sent[0]["events"]}, {"CreateRouteTable", "CreateRoute"})
+        managed.assert_not_called()
+        named.assert_not_called()
+
+    def test_resources_still_checked_against_state(self):
+        item = dict(dynamo_item())
+        out, sent, managed, named = self.run_handler(item)
+        self.assertEqual(out, {"dispatched": 1})
+        managed.assert_called_once()
+        named.assert_not_called()
+
+
+def http_error(code):
+    return urllib.error.HTTPError("https://api.github.com/repos/o/r/dispatches", code, "error", email.message.Message(), None)
+
+
+def flush_failures(logs):
+    """assertLogs 기록에서 flush_failed 로그만 (레벨, 내용)으로 꺼낸다."""
+    out = []
+    for record in logs.records:
+        message = record.getMessage()
+        if message.startswith("{") and "flush_failed" in message:
+            out.append((record.levelname, json.loads(message)["flush_failed"]))
+    return out
+
+
+class FlusherFailureTest(unittest.TestCase):
+    def run_handler(self, item, dispatch_error=None, state_error=None, restore_error=None, context=None):
+        table = mock.Mock()
+        table.delete_item.return_value = {"Attributes": item}
+        if restore_error:
+            table.update_item.side_effect = restore_error
+        sent = []
+
+        def fake_dispatch(change):
+            if dispatch_error:
+                raise dispatch_error
+            sent.append(change)
+
+        managed = mock.Mock(side_effect=state_error) if state_error else mock.Mock(return_value=set())
+        with mock.patch.object(flusher, "_due_items", return_value=[item]), \
+                mock.patch.object(flusher, "_get_table", return_value=table), \
+                mock.patch.object(flusher, "dispatch", side_effect=fake_dispatch), \
+                mock.patch.object(state_index, "managed_keys", managed), \
+                self.assertLogs(level="INFO") as logs:
+            out = flusher.handler({}, context)
+        return out, sent, table, logs
+
+    def test_state_error_after_claim_restores_group(self):
+        before = int(time.time())
+        out, sent, table, logs = self.run_handler(dynamo_item(), state_error=RuntimeError("s3 down"))
+        self.assertEqual((out, sent), ({"dispatched": 0}, []))
+        values = table.update_item.call_args.kwargs["ExpressionAttributeValues"]
+        self.assertEqual(values[":at"], 1)
+        self.assertGreaterEqual(values[":ra"], before + 60)
+        [(level, failure)] = flush_failures(logs)
+        self.assertEqual((level, failure["attempts"]), ("WARNING", 1))
+        self.assertIn("s3 down", failure["error"])
+
+    def test_permanent_http_error_gives_up_and_logs_change(self):
+        out, sent, table, logs = self.run_handler(dynamo_item(), dispatch_error=http_error(422))
+        table.update_item.assert_not_called()
+        [(level, failure)] = flush_failures(logs)
+        self.assertEqual(level, "ERROR")
+        self.assertTrue(failure["gave_up"])
+        # 로그의 change는 계약 형식 그대로라 워크플로의 change_json으로 다시 돌릴 수 있다
+        assert_matches_schema(self, failure["change"], SCHEMA)
+        self.assertEqual(failure["change"]["change_id"], failure["change_id"])
+
+    def test_gives_up_after_max_attempts(self):
+        item = dict(dynamo_item(), attempts=Decimal(flusher.MAX_ATTEMPTS - 1))
+        out, sent, table, logs = self.run_handler(item, dispatch_error=RuntimeError("github down"))
+        table.update_item.assert_not_called()
+        [(level, failure)] = flush_failures(logs)
+        self.assertEqual((level, failure["attempts"], failure["gave_up"]), ("ERROR", flusher.MAX_ATTEMPTS, True))
+
+    def test_failure_before_change_logs_group_summary(self):
+        item = dict(dynamo_item(), attempts=Decimal(flusher.MAX_ATTEMPTS - 1))
+        out, sent, table, logs = self.run_handler(item, state_error=RuntimeError("s3 down"))
+        [(level, failure)] = flush_failures(logs)
+        self.assertEqual(failure["change"]["cloudtrail_event_ids"], sorted(dynamo_item()["event_ids"]))
+        self.assertNotIn("change_id", failure)
+
+    def test_restore_failure_is_logged_then_raised(self):
+        with self.assertRaises(RuntimeError):
+            self.run_handler(dynamo_item(), dispatch_error=RuntimeError("github down"),
+                             restore_error=RuntimeError("dynamodb down"))
+
+    def test_restore_failure_log_keeps_change(self):
+        table = mock.Mock()
+        table.update_item.side_effect = RuntimeError("dynamodb down")
+        change = flusher.build_change(dynamo_item())
+        with mock.patch.object(flusher, "_get_table", return_value=table), self.assertLogs(level="ERROR") as logs, \
+                self.assertRaises(RuntimeError):
+            flusher._fail(dynamo_item(), change, RuntimeError("github down"))
+        [(level, failure)] = flush_failures(logs)
+        self.assertTrue(failure["lost"])
+        self.assertEqual(failure["change"]["change_id"], change["change_id"])
+
+    def test_low_remaining_time_defers_claims(self):
+        context = mock.Mock()
+        context.get_remaining_time_in_millis.return_value = flusher.MIN_REMAINING_MS - 1
+        out, sent, table, logs = self.run_handler(dynamo_item(), context=context)
+        self.assertEqual(out, {"dispatched": 0})
+        table.delete_item.assert_not_called()
+
+    def test_enough_remaining_time_claims(self):
+        context = mock.Mock()
+        context.get_remaining_time_in_millis.return_value = 120_000
+        out, sent, table, logs = self.run_handler(dynamo_item(), context=context)
+        self.assertEqual(out, {"dispatched": 1})
+
+    def test_backoff_grows_and_caps(self):
+        self.assertEqual([flusher._backoff(n) for n in (1, 2, 3, 7, 10)], [60, 120, 240, 3600, 3600])
+
+    def test_restore_counts_attempts(self):
+        table = mock.Mock()
+        before = int(time.time())
+        with mock.patch.object(flusher, "_get_table", return_value=table):
+            retry_at = flusher._restore(dict(dynamo_item(), attempts=Decimal(2)))
+        kwargs = table.update_item.call_args.kwargs
+        self.assertEqual(kwargs["ExpressionAttributeValues"][":at"], 3)
+        self.assertIn("#ra = :ra", kwargs["UpdateExpression"])
+        self.assertTrue(before + 240 <= retry_at <= int(time.time()) + 240)
+
+    def test_due_items_waits_for_retry_and_pages(self):
+        table = mock.Mock()
+        table.scan.side_effect = [{"Items": [{"group_key": "a"}], "LastEvaluatedKey": {"group_key": "a"}},
+                                  {"Items": [{"group_key": "b"}]}]
+        with mock.patch.object(flusher, "_get_table", return_value=table):
+            items = flusher._due_items(60)
+        self.assertEqual([i["group_key"] for i in items], ["a", "b"])
+        first, second = (c.kwargs for c in table.scan.call_args_list)
+        self.assertIn("attribute_not_exists(#ra) OR #ra <= :now", first["FilterExpression"])
+        self.assertEqual(first["ExpressionAttributeNames"], {"#ls": "last_seen", "#ra": "retry_at"})
+        self.assertEqual(first["ExpressionAttributeValues"][":cutoff"], first["ExpressionAttributeValues"][":now"] - 60)
+        self.assertEqual(second["ExclusiveStartKey"], {"group_key": "a"})
+
+
+    def test_claim_respects_retry_at(self):
+        # 실행이 겹치면 Scan 뒤에 다른 실행이 되돌려 놓은 묶음(retry_at이 미래)을 다시 꺼내면 안 된다.
+        class ConditionFailed(Exception):
+            pass
+
+        table = mock.Mock()
+        table.meta.client.exceptions.ConditionalCheckFailedException = ConditionFailed
+        table.delete_item.side_effect = ConditionFailed()
+        with mock.patch.object(flusher, "_get_table", return_value=table):
+            self.assertIsNone(flusher._claim(dynamo_item()))
+        kwargs = table.delete_item.call_args.kwargs
+        self.assertIn("retry_at <= :now", kwargs["ConditionExpression"])
+        self.assertIn("last_seen = :seen", kwargs["ConditionExpression"])
+        self.assertLessEqual(kwargs["ExpressionAttributeValues"][":now"], int(time.time()))
+
+
+class SecurityGroupNameTest(unittest.TestCase):
+    def setUp(self):
+        self.ec2 = mock.Mock()
+        for p in (mock.patch.object(collector, "_get_ec2", return_value=self.ec2),
+                  mock.patch.dict(collector._sg_names, clear=True)):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_lookup_failure_is_raised_not_filtered(self):
+        # None을 돌려주면 prefix에 안 맞는 규칙으로 보고 조용히 버린다. 실패는 올려서 재시도·실패 큐로 보낸다.
+        self.ec2.describe_security_groups.side_effect = RuntimeError("AccessDenied")
+        with self.assertRaises(RuntimeError), self.assertLogs(level="WARNING"):
+            collector._security_group_name("sg-0a12b34c56d78e90f")
+        self.assertNotIn("sg-0a12b34c56d78e90f", collector._sg_names)
+
+    def test_name_is_cached(self):
+        self.ec2.describe_security_groups.return_value = {"SecurityGroups": [{"GroupName": "clickops-web"}]}
+        for _ in range(2):
+            self.assertEqual(collector._security_group_name("sg-0a12b34c56d78e90f"), "clickops-web")
+        self.ec2.describe_security_groups.assert_called_once()
+
+    def test_missing_group_is_none(self):
+        self.ec2.describe_security_groups.return_value = {"SecurityGroups": []}
+        self.assertIsNone(collector._security_group_name("sg-0a12b34c56d78e90f"))
+
+
+class DispatchTest(unittest.TestCase):
+    def setUp(self):
+        for p in (mock.patch.object(flusher, "_github_token", "token"),
+                  mock.patch.dict(os.environ, {"GITHUB_REPO": "o/r"})):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_sends_the_measured_utf8_bytes(self):
+        ev = dict(mapping.trim_event(REAL["CreateLogGroup"]), requestParameters={"description": "한글 설명"})
+        change = flusher.build_change(dynamo_item(), events=[ev])
+        resp = mock.MagicMock()
+        resp.__enter__.return_value.status = 204
+        with mock.patch.object(flusher.urllib.request, "urlopen", return_value=resp) as urlopen:
+            flusher.dispatch(change)
+        req = urlopen.call_args.args[0]
+        self.assertEqual(req.data, flusher.encode(change))
+        self.assertIn("한글 설명", req.data.decode())
+        self.assertTrue(req.get_header("Content-type").startswith("application/json"))
+
+    def test_shrunk_payload_fits_in_sent_bytes(self):
+        events = [dict(mapping.trim_event(REAL["CreateLogGroup"]), eventID=f"e{i}",
+                       requestParameters={"description": "가" * 500}) for i in range(40)]
+        change = flusher.build_change(dynamo_item(), events=events)
+        flusher.shrink_payload(change)
+        self.assertLessEqual(len(flusher.encode(change)), flusher.MAX_PAYLOAD_BYTES)
+
+    def test_refuses_payload_that_cannot_shrink(self):
+        resources = {json.dumps({"tf_type": "aws_s3_bucket", "import_id": f"clickops-bucket-{i:05d}", "arn": "",
+                                 "name_hint": f"clickops-bucket-{i:05d}"}) for i in range(2000)}
+        change = flusher.build_change(dict(dynamo_item(), resources=resources))
+        flusher.shrink_payload(change)
+        with mock.patch.object(flusher.urllib.request, "urlopen") as urlopen, \
+                self.assertRaises(flusher.PayloadTooLarge):
+            flusher.dispatch(change)
+        urlopen.assert_not_called()
+        self.assertTrue(flusher._is_permanent(flusher.PayloadTooLarge("x")))
+
+    def test_unauthorized_drops_cached_token(self):
+        change = flusher.build_change(dynamo_item())
+        with mock.patch.object(flusher.urllib.request, "urlopen", side_effect=http_error(401)), \
+                self.assertRaises(urllib.error.HTTPError):
+            flusher.dispatch(change)
+        self.assertIsNone(flusher._github_token)
+        self.assertFalse(flusher._is_permanent(http_error(401)))
+        self.assertTrue(flusher._is_permanent(http_error(422)))
+
+
+class SelectEventsEquivalenceTest(unittest.TestCase):
+    def test_long_chain_in_any_order(self):
+        def node(i, pending):
+            request = {"parentId": f"node-{i - 1:08x}"} if i else {"description": "root"}
+            return ({"eventID": f"n{i}", "eventName": "CreateNode", "eventSource": "x.amazonaws.com",
+                     "eventTime": f"2026-12-10T00:00:{i:02d}Z", "requestParameters": request,
+                     "responseElements": {"nodeId": f"node-{i:08x}"}}, pending)
+        entries = [json.dumps({"pending": p, "event": mapping.trim_event(ev)}, sort_keys=True)
+                   for ev, p in (node(i, i > 0) for i in range(50))]
+        # 순서를 직접 정한다 (DynamoDB에서 온 집합은 순서가 없다). 역순이면 한 바퀴에 하나씩만 이어진다.
+        orders = [list(reversed(entries))]
+        for seed in range(3):
+            shuffled = list(entries)
+            random.Random(seed).shuffle(shuffled)
+            orders.append(shuffled)
+        for events in orders:
+            for state_refs in (set(), {"unrelated"}):
+                kept, dropped = flusher.select_events({"events": events}, ["clickops-"], state_refs)
+                self.assertEqual(dropped, [])
+                self.assertEqual([e["eventID"] for e in kept], [f"n{i}" for i in range(50)])
+
+    def test_state_index_only_when_needed_gives_same_result(self):
+        # handler는 이름 색인 없이 먼저 고르고, 남은 pending이 있을 때만 이름 색인을 넣어 다시 고른다.
+        # 처음부터 이름 색인을 넣은 결과와 같아야 한다.
+        rng = random.Random(20261210)
+        events = list(REAL.values())
+        values = sorted({v for ev in events for v in mapping.refs(ev) | mapping.produced(ev)})
+        for _ in range(500):
+            picked = rng.sample(events, rng.randint(1, len(events)))
+            item = group_with_events(*[(ev, rng.random() < 0.6) for ev in picked],
+                                     resources=rng.choice([(), extract(SG_CREATE)]))
+            prefixes = rng.choice([[], ["clickops-"]])
+            state_refs = set(rng.sample(values, rng.randint(0, 5)))
+            expected = flusher.select_events(item, prefixes, state_refs)
+            lazy = flusher.select_events(item, prefixes, set())
+            if lazy[1]:
+                lazy = flusher.select_events(item, prefixes, state_refs)
+            self.assertEqual(lazy, expected)
 
 
 if __name__ == "__main__":

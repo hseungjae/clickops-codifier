@@ -97,3 +97,9 @@ variable "create_cloudtrail" {
   type        = bool
   default     = false
 }
+
+variable "alert_email" {
+  description = "알람을 받을 이메일. 설정하지 않거나 빈 문자열이면 알람은 만들지만 SNS 구독은 만들지 않는다 (나중에 토픽에 직접 구독을 붙여도 된다)"
+  type        = string
+  default     = null
+}

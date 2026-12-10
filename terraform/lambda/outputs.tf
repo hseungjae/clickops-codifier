@@ -20,3 +20,11 @@ output "log_groups" {
     flusher   = aws_cloudwatch_log_group.flusher.name
   }
 }
+
+output "collector_failures_queue" {
+  description = "collector가 재시도까지 실패한 이벤트가 남는 SQS 큐"
+  value = {
+    name = aws_sqs_queue.collector_failures.name
+    url  = aws_sqs_queue.collector_failures.url
+  }
+}

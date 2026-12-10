@@ -32,7 +32,7 @@ aws secretsmanager put-secret-value \
 | `variables.tf` | 루트 변수. 값은 `terraform.tfvars`에 |
 | `data.tf` | 현재 계정 ID |
 | `main.tf` | 모듈 호출 |
-| `outputs.tf` | 토큰 시크릿 ARN, 읽기 전용 역할 ARN, 테이블·로그 그룹 이름 |
+| `outputs.tf` | 토큰 시크릿 ARN, 읽기 전용 역할 ARN, 테이블·로그 그룹 이름, CloudTrail 버킷, 알람 토픽, collector 실패 큐 |
 
 ## 모듈
 
@@ -41,9 +41,10 @@ aws secretsmanager put-secret-value \
 | `cloudtrail/` | CloudTrail 트레일과 로그 버킷. `create_cloudtrail = true`일 때만 |
 | `dynamodb/` | 묶음 저장소 `console-to-code-groups` |
 | `secretsmanager/` | GitHub 토큰 시크릿 (값은 비어 있음) |
-| `lambda/` | collector·flusher 함수, 실행 역할, 로그 그룹. `src/detector/`를 zip으로 묶어 올린다 |
+| `lambda/` | collector·flusher 함수, 함수별 실행 역할, 로그 그룹, collector 실패 큐. `src/detector/`를 zip으로 묶어 올린다 |
 | `eventbridge/` | 콘솔 변경 → collector, us-east-1 → 메인 리전 전달, 1분마다 flusher, Lambda 호출 권한 |
 | `iam/` | GitHub Actions가 plan을 돌릴 읽기 전용 역할. `create_github_oidc_provider = true`면 OIDC 공급자도 |
+| `monitoring/` | 알람 3개와 알람이 가는 SNS 토픽. `alert_email`이 있으면 메일 구독도 |
 
 모듈마다 `var.tf`(입력), `outputs.tf`(출력), 리소스 파일로 나뉜다.
 

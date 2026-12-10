@@ -26,3 +26,6 @@ watch_name_prefixes = ["clickops-"]
 # 새 샌드박스 계정이라 아직 없으면 true
 create_github_oidc_provider = false
 create_cloudtrail           = false
+
+# 알람(변경이 PR로 이어지지 못함)을 받을 이메일. 받은 메일에서 구독을 확인해야 한다
+# alert_email = "platform@example.com"

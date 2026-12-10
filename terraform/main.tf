@@ -53,6 +53,16 @@ module "eventbridge" {
   flusher_name   = module.lambda.flusher_name
 }
 
+# monitoring 모듈: 콘솔 변경이 PR로 이어지지 못했을 때 알람 → SNS (alert_email이 있으면 메일)
+module "monitoring" {
+  source                        = "./monitoring"
+  prefix                        = var.prefix
+  flusher_name                  = module.lambda.flusher_name
+  flusher_log_group             = module.lambda.log_groups.flusher
+  collector_failures_queue_name = module.lambda.collector_failures_queue.name
+  alert_email                   = var.alert_email
+}
+
 # iam 모듈: GitHub Actions가 plan을 돌릴 읽기 전용 역할 (+ 필요하면 OIDC 공급자)
 module "iam" {
   source                = "./iam"
